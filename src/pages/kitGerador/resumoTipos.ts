@@ -26,4 +26,10 @@ export interface DadosResumo {
   outrosDadosInversores?: string
   relacaoTipo?: 'sub' | 'ok' | 'sobre' | 'critica'
   ligacao?: string
+  // Frete e cartão da distribuidora (só exibição no resumo)
+  frete?: number
+  usarCartao?: boolean
+  parcelasCartao?: number
+  taxaCartaoPct?: number
+  valorTaxaCartao?: number
 }

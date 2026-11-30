@@ -186,6 +186,9 @@ export default function KitGeradorPage() {
       descontoTipo: form.descontoTipo,
       descontoValor: descValorNum,
       itens: form.itens,
+      usarCartao: form.usarCartao,
+      parcelasCartao: form.parcelasCartao,
+      taxaCartaoPct: parseNumeroPtBr(form.taxaCartaoPct) ?? 0,
     })
   }, [
     form.painelLinhas,
@@ -197,6 +200,9 @@ export default function KitGeradorPage() {
     form.descontoTipo,
     form.descontoValor,
     form.itens,
+    form.usarCartao,
+    form.parcelasCartao,
+    form.taxaCartaoPct,
   ])
 
   // Dados consolidados para o Resumo
@@ -211,6 +217,7 @@ export default function KitGeradorPage() {
       tipoInstalacao: form.tipoInstalacao,
       distribuidora: distribuidoraEfetiva,
       ligacao: form.ligacao,
+      frete: parseNumeroPtBr(form.frete) ?? 0,
     })
   }, [calc, form, distribuidoraEfetiva])
 
@@ -362,6 +369,11 @@ export default function KitGeradorPage() {
         preco_final: calc.precoFinal,
         lucro: calc.lucro,
         margem_pct: calc.margemPct,
+        frete: parseNumeroPtBr(form.frete) ?? 0,
+        usar_cartao: calc.usarCartao,
+        parcelas_cartao: calc.parcelasCartao,
+        taxa_cartao_pct: calc.taxaCartaoPct,
+        valor_taxa_cartao: calc.valorTaxaCartao,
       })
 
       setKitsSalvos((prev) => [novo, ...prev])
@@ -470,6 +482,13 @@ export default function KitGeradorPage() {
           : prev.acrescimoPct,
       descontoTipo: k.desconto_tipo || 'R$',
       descontoValor: k.desconto_valor ? String(k.desconto_valor).replace('.', ',') : '',
+      frete: k.frete ? String(k.frete).replace('.', ',') : '',
+      usarCartao: !!k.usar_cartao,
+      parcelasCartao: k.parcelas_cartao || 1,
+      taxaCartaoPct:
+        k.taxa_cartao_pct !== undefined && k.taxa_cartao_pct !== null
+          ? String(k.taxa_cartao_pct).replace('.', ',')
+          : '',
     }))
 
     setTabAtiva('montador')

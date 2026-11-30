@@ -2,10 +2,12 @@
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { TIPOS_INSTALACAO, LIGACOES, type TipoInstalacao, type Ligacao } from './logica'
 import { ROTULO_INSTALACAO } from './itensPadrao'
 import { InputNum, parseNumeroPtBr } from './formControles'
+import { opcoesParcelasCartao } from './taxasCartao'
 import { AlertCircle } from 'lucide-react'
 import type { EstadoForm } from './formTipos'
 import type { EstadoCalculo } from './kitCalculos'
@@ -311,6 +313,22 @@ export function CartaoPreco({
             placeholder="Ex.: 14500,00"
             inputMode="decimal"
           />
+          <span className="text-[10px] text-[#8a94a8]">
+            Se o frete já estiver somado, digite o valor total — ele não é somado de novo.
+          </span>
+        </div>
+        <div>
+          <Label htmlFor="frete-kit" className="text-xs">
+            Frete (R$)
+          </Label>
+          <Input
+            id="frete-kit"
+            value={form.frete}
+            onChange={(e) => set({ frete: e.target.value })}
+            placeholder="Ex.: 350,00"
+            inputMode="decimal"
+          />
+          <span className="text-[10px] text-[#8a94a8]">Somente para exibição (informativo).</span>
         </div>
         <div>
           <Label className="text-xs">Margem sobre o preço de venda (%)</Label>
@@ -332,6 +350,76 @@ export function CartaoPreco({
             </p>
           )}
         </div>
+      </div>
+
+      <div className="border-t border-[#dfe5f0] pt-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <Label htmlFor="usar-cartao" className="text-xs">
+              Pagar a distribuidora no cartão de crédito
+            </Label>
+            <p className="text-[10px] text-[#8a94a8]">
+              A taxa do parcelamento entra no custo base do preço final.
+            </p>
+          </div>
+          <Switch
+            id="usar-cartao"
+            checked={form.usarCartao}
+            onCheckedChange={(c) => set({ usarCartao: !!c })}
+          />
+        </div>
+
+        {form.usarCartao && (
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <Label htmlFor="parcelas-cartao" className="text-xs">
+                Parcelas
+              </Label>
+              <select
+                id="parcelas-cartao"
+                value={form.parcelasCartao}
+                onChange={(e) => {
+                  const n = Number(e.target.value)
+                  const taxaAuto = taxaCartaoParaParcelas(n)
+                  set({
+                    parcelasCartao: n,
+                    ...(taxaAuto !== null
+                      ? { taxaCartaoPct: String(taxaAuto).replace('.', ',') }
+                      : {}),
+                  })
+                }}
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+              >
+                {opcoesParcelasCartao().map((n) => (
+                  <option key={n} value={n}>
+                    {n}x
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="taxa-cartao" className="text-xs">
+                Taxa do cartão (%)
+              </Label>
+              <Input
+                id="taxa-cartao"
+                value={form.taxaCartaoPct}
+                onChange={(e) => set({ taxaCartaoPct: e.target.value })}
+                placeholder="Ex.: 11,49"
+                inputMode="decimal"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Valor da taxa (R$)</Label>
+              <div className="flex h-9 items-center rounded-md border border-[#dfe5f0] bg-[#f8fafc] px-3 text-sm font-semibold text-[#0b1f4d]">
+                {(calc?.valorTaxaCartao ?? 0).toLocaleString('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                })}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="border-t border-[#dfe5f0] pt-3">

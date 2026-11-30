@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T10:37:59.631Z",
+  "generatedAt": "2026-11-30T01:23:49.670Z",
   "collections": [
     {
       "name": "users",
@@ -3085,6 +3085,36 @@
         {
           "name": "bateria",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "taxa_cartao_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "parcelas_cartao",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_taxa_cartao",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "usar_cartao",
+          "type": "bool",
           "required": false,
           "system": false
         }

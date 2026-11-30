@@ -137,6 +137,13 @@ export interface KitGerado {
   preco_final: number
   lucro: number
   margem_pct: number
+  /** Frete informado pelo usuário (R$) — exibição apenas; custo continua digitado à mão. */
+  frete?: number
+  /** Cartão da distribuidora. */
+  usar_cartao?: boolean
+  parcelas_cartao?: number
+  taxa_cartao_pct?: number
+  valor_taxa_cartao?: number
   ativo?: boolean
   criado_por: string
   created: string
@@ -164,6 +171,13 @@ export interface SalvarKitPayload {
   preco_final: number
   lucro: number
   margem_pct: number
+  /** Frete informado (R$) — o campo `custo` segue guardando só o custo do kit. */
+  frete?: number
+  /** Cartão da distribuidora (opcional). */
+  usar_cartao?: boolean
+  parcelas_cartao?: number
+  taxa_cartao_pct?: number
+  valor_taxa_cartao?: number
 }
 
 /** Faz o parse do campo JSON que pode chegar como string (do PocketBase) ou objeto. */

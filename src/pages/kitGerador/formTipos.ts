@@ -64,6 +64,12 @@ export interface EstadoForm {
   acrescimoPct: string
   descontoTipo: '%' | 'R$'
   descontoValor: string
+
+  // Frete e cartão da distribuidora (informativos / opcionais)
+  frete: string
+  usarCartao: boolean
+  parcelasCartao: number
+  taxaCartaoPct: string
 }
 
 export function linhaPainelInicial(): PainelItemForm {
@@ -164,5 +170,9 @@ export function estadoInicial(
     acrescimoPct: '41',
     descontoTipo: 'R$',
     descontoValor: '',
+    frete: '',
+    usarCartao: false,
+    parcelasCartao: 1,
+    taxaCartaoPct: '',
   }
 }

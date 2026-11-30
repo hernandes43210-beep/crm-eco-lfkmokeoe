@@ -9,6 +9,7 @@ import {
   type Ligacao,
   type TipoInstalacao,
 } from './logica'
+import { round2 } from '@/lib/fnoSimulador'
 import type { PainelItemForm, InversorItemForm, BateriaItemForm } from './formTipos'
 import type { DadosResumo } from './resumoTipos'
 import type { PainelLinha, InversorLinha, BateriaLinha } from '@/services/kitGerador'
@@ -26,6 +27,12 @@ export interface EstadoCalculo {
   areaM2: number
   qtdPaineisTotal: number
   qtdInversoresTotal: number
+  // Cartão da distribuidora (usarCartao = false mantém tudo como antes)
+  usarCartao: boolean
+  parcelasCartao: number
+  taxaCartaoPct: number
+  valorTaxaCartao: number
+  custoComCartao: number
 }
 
 // Converte do estado do formulário para o formato de persistência
@@ -108,6 +115,10 @@ export function calcularTudo({
   descontoTipo: '%' | 'R$'
   descontoValor: number
   itens: Array<{ custo?: number; qtd?: number }>
+  // Cartão da distribuidora — quando usarCartao = false, o cálculo é idêntico ao de antes
+  usarCartao?: boolean
+  parcelasCartao?: number
+  taxaCartaoPct?: number
 }): EstadoCalculo {
   // Potência CC total (kWp) somando todas as linhas de módulos
   const kwp = paineisLinhas.reduce((acc, p) => {
@@ -144,10 +155,17 @@ export function calcularTudo({
 
   const custoTotal = Number(custo) + precoItens
 
-  const precoFinal = precoFinalReal(custoTotal, acrescimoPct, descontoTipo, descontoValor)
+  // Cartão da distribuidora: taxa sobre o custo do kit (não inclui itens adicionais).
+  // Com a chave desligada, taxa = 0 e o cálculo fica exatamente como antes.
+  const usarCartao = !!usarCartao
+  const taxaCartaoPct = usarCartao ? Math.max(0, Number(taxaCartaoPct) || 0) : 0
+  const valorTaxaCartao = usarCartao ? round2((Number(custo) || 0) * (taxaCartaoPct / 100)) : 0
+  const custoComCartao = custoTotal + valorTaxaCartao
 
-  const lucro = lucroReal(custoTotal, precoFinal)
-  const margemPct = margemReal(custoTotal, precoFinal)
+  const precoFinal = precoFinalReal(custoComCartao, acrescimoPct, descontoTipo, descontoValor)
+
+  const lucro = lucroReal(custoComCartao, precoFinal)
+  const margemPct = margemReal(custoComCartao, precoFinal)
 
   const qtdPaineisTotal = paineisLinhas.reduce((acc, p) => acc + (Number(p.qtd) || 0), 0)
   const qtdInversoresTotal = inversoresLinhas.reduce((acc, inv) => acc + (Number(inv.qtd) || 0), 0)
@@ -165,6 +183,11 @@ export function calcularTudo({
     areaM2,
     qtdPaineisTotal,
     qtdInversoresTotal,
+    usarCartao,
+    parcelasCartao: Math.round(Number(parcelasCartao) || 1),
+    taxaCartaoPct,
+    valorTaxaCartao,
+    custoComCartao,
   }
 }
 
@@ -189,6 +212,12 @@ export function montarDadosResumo({
   tipoInstalacao: TipoInstalacao
   distribuidora: string
   ligacao: Ligacao
+  // Novos: frete e cartão da distribuidora (só exibição no resumo)
+  frete?: number
+  usarCartao?: boolean
+  parcelasCartao?: number
+  taxaCartaoPct?: number
+  valorTaxaCartao?: number
 }): DadosResumo {
   return {
     kwp: calc.kwp,
@@ -214,5 +243,10 @@ export function montarDadosResumo({
     outrosDadosInversores: outrosDadosInversores.trim(),
     relacaoTipo: calc.relacaoTipo,
     ligacao,
+    frete: Number(frete) || 0,
+    usarCartao: calc.usarCartao,
+    parcelasCartao: calc.parcelasCartao,
+    taxaCartaoPct: calc.taxaCartaoPct,
+    valorTaxaCartao: calc.valorTaxaCartao,
   }
 }
