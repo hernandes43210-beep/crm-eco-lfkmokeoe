@@ -234,6 +234,19 @@ export function ResumoKit({
           {dados.precoFinal !== null ? `R$ ${dados.precoFinal.toLocaleString('pt-BR')}` : 'R$ 0,00'}
         </div>
 
+        {dados.usarCartao && (
+          <div className="flex items-center justify-between text-xs text-[#dfe5f0]">
+            <span>
+              Cartão {dados.parcelasCartao || 1}x (taxa{' '}
+              {(dados.taxaCartaoPct ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%):
+            </span>
+            <span className="font-semibold text-[#f1c40f]">
+              + R${' '}
+              {(dados.valorTaxaCartao ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+            </span>
+          </div>
+        )}
+
         {dados.lucro !== null && (
           <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-[#dfe5f0]">
             <span>Lucro bruto:</span>
@@ -766,6 +779,24 @@ export function AbaKitsSalvos({
                     <div className="rounded bg-[#fffbeb] border border-[#fef3c7] p-1.5 text-[10px] text-[#92400e]">
                       {outrosPaineis && <div>Obs painéis: {outrosPaineis}</div>}
                       {outrosInversores && <div>Obs inversores: {outrosInversores}</div>}
+                    </div>
+                  )}
+
+                  {k.usar_cartao && (
+                    <div className="flex items-center justify-between text-[11px] text-[#5a6a85]">
+                      <span>
+                        Cartão {k.parcelas_cartao || 1}x (taxa{' '}
+                        {(k.taxa_cartao_pct ?? 0).toLocaleString('pt-BR', {
+                          maximumFractionDigits: 2,
+                        })}
+                        %):
+                      </span>
+                      <span className="font-semibold text-[#b78103]">
+                        + R${' '}
+                        {(k.valor_taxa_cartao ?? 0).toLocaleString('pt-BR', {
+                          minimumFractionDigits: 2,
+                        })}
+                      </span>
                     </div>
                   )}
 

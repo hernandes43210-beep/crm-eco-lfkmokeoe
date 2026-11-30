@@ -105,6 +105,9 @@ export function calcularTudo({
   descontoTipo,
   descontoValor,
   itens,
+  usarCartao,
+  parcelasCartao,
+  taxaCartaoPct,
 }: {
   paineisLinhas: PainelItemForm[]
   inversoresLinhas: InversorItemForm[]
@@ -157,10 +160,10 @@ export function calcularTudo({
 
   // Cartão da distribuidora: taxa sobre o custo do kit (não inclui itens adicionais).
   // Com a chave desligada, taxa = 0 e o cálculo fica exatamente como antes.
-  const usarCartao = !!usarCartao
-  const taxaCartaoPct = usarCartao ? Math.max(0, Number(taxaCartaoPct) || 0) : 0
-  const valorTaxaCartao = usarCartao ? round2((Number(custo) || 0) * (taxaCartaoPct / 100)) : 0
-  const custoComCartao = custoTotal + valorTaxaCartao
+  const cartaoAtivo = !!usarCartao
+  const taxaPct = cartaoAtivo ? Math.max(0, Number(taxaCartaoPct) || 0) : 0
+  const valorTaxa = cartaoAtivo ? round2((Number(custo) || 0) * (taxaPct / 100)) : 0
+  const custoComCartao = custoTotal + valorTaxa
 
   const precoFinal = precoFinalReal(custoComCartao, acrescimoPct, descontoTipo, descontoValor)
 
@@ -183,10 +186,10 @@ export function calcularTudo({
     areaM2,
     qtdPaineisTotal,
     qtdInversoresTotal,
-    usarCartao,
+    usarCartao: cartaoAtivo,
     parcelasCartao: Math.round(Number(parcelasCartao) || 1),
-    taxaCartaoPct,
-    valorTaxaCartao,
+    taxaCartaoPct: taxaPct,
+    valorTaxaCartao: valorTaxa,
     custoComCartao,
   }
 }
@@ -202,6 +205,7 @@ export function montarDadosResumo({
   tipoInstalacao,
   distribuidora,
   ligacao,
+  frete,
 }: {
   calc: EstadoCalculo
   paineisLinhas: PainelItemForm[]
