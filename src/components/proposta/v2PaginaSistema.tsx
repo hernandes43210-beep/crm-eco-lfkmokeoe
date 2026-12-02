@@ -67,8 +67,8 @@ export function PaginaSistema({ d }: PaginaSistemaProps) {
               </tr>
             </thead>
             <tbody>
-              {d.itensKit.map((it) => (
-                <tr key={it.item}>
+              {d.itensKit.map((it, i) => (
+                <tr key={`${i}-${it.item}`}>
                   <td className="qtd">{it.qtd}</td>
                   <td>
                     <b>{it.item}</b>

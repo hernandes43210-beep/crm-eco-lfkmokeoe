@@ -201,6 +201,7 @@ export function proposalDataDePublica(
         }
       : null)
   const inversoresLinhas = parseInversoresLinhas(kitJson.inversor ?? null)
+  const qtdInversores = Math.max(1, Number(kit?.qtd_inversores || p.kit_qtd_inversores || 1))
   const tipoLigacao = parseTipoLigacao(p)
   const dataEmissao = p.created ? new Date(p.created) : new Date()
   const dataValidade = p.data_validade
@@ -266,12 +267,27 @@ export function proposalDataDePublica(
     paraQue: 'Geração de energia limpa a partir do sol',
     incluso: '✓ Incluso',
   })
-  itensKit.push({
-    qtd: String(Math.max(1, Number(kit?.qtd_inversores || p.kit_qtd_inversores || 1))),
-    item: inversorNome,
-    paraQue: 'Converte a energia para uso na casa (monitoramento incluso)',
-    incluso: '✓ Incluso',
-  })
+  if (inversoresLinhas.length > 1) {
+    inversoresLinhas.forEach((inv, i) => {
+      const nome = `${inv.marca} ${inv.modelo || ''}`.trim() || 'Inversor string'
+      itensKit.push({
+        qtd: String(inv.qtd || 1),
+        item: nome,
+        paraQue:
+          i === 0
+            ? 'Converte a energia para uso na casa (monitoramento incluso)'
+            : 'Conversão adicional de energia (2º inversor)',
+        incluso: '✓ Incluso',
+      })
+    })
+  } else {
+    itensKit.push({
+      qtd: String(qtdInversores),
+      item: inversorNome,
+      paraQue: 'Converte a energia para uso na casa (monitoramento incluso)',
+      incluso: '✓ Incluso',
+    })
+  }
   itensKit.push({
     qtd: '1',
     item: `Estrutura de fixação (${tipoEstruturaTxt})`,
@@ -286,6 +302,30 @@ export function proposalDataDePublica(
       incluso: '✓ Incluso',
     })
   }
+  itensKit.push({
+    qtd: '1',
+    item: 'Cabos solares com conectores MC4',
+    paraQue: 'Ligação dos painéis ao inversor e à casa',
+    incluso: '✓ Incluso',
+  })
+  itensKit.push({
+    qtd: '1',
+    item: 'Monitoramento no celular',
+    paraQue: 'Acompanhe a geração de energia em tempo real pelo aplicativo',
+    incluso: '✓ Incluso',
+  })
+  itensKit.push({
+    qtd: '1',
+    item: 'Projeto elétrico + ART/CREA',
+    paraQue: 'Projeto assinado por engenheiro eletricista, com ART registrada no CREA',
+    incluso: '✓ Incluso',
+  })
+  itensKit.push({
+    qtd: '1',
+    item: 'Homologação na concessionária',
+    paraQue: 'Aprovação e liberação do sistema na rede da distribuidora',
+    incluso: '✓ Incluso',
+  })
   for (const b of bateriasKit) {
     itensKit.push({
       qtd: String(b.qtd || 1),
