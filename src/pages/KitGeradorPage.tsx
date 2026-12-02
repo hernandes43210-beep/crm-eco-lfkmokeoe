@@ -54,6 +54,7 @@ import { conferirKit, textoItemStringBox } from './kitGerador/conferenciaEletric
 import { CartaoConferencia } from './kitGerador/CartaoConferencia'
 import {
   NOME_DPS,
+  NOME_DPS_CA,
   nomeItemEstrutura,
   ehItemEstrutura,
   ehItemStringBox,
@@ -248,10 +249,24 @@ export default function KitGeradorPage() {
   useEffect(() => {
     setForm((prev) => {
       const qtdStringBox = Object.values(conferencia.stringBoxes).reduce((a, q) => a + q, 0)
+      const micro = conferencia.soMicro
       let itens = prev.itens.map((it) => {
         if (!it.padrao) return it
-        if (ehItemStringBox(it.nome) && qtdStringBox > 0) {
-          return { ...it, nome: textoItemStringBox(conferencia.stringBoxes), qtd: qtdStringBox }
+        if (ehItemStringBox(it.nome)) {
+          // Microinversor não tem strings CC: a string box sai do kit
+          if (micro) return it.incluido ? { ...it, incluido: false } : it
+          if (qtdStringBox > 0) {
+            return {
+              ...it,
+              nome: textoItemStringBox(conferencia.stringBoxes),
+              qtd: qtdStringBox,
+              incluido: true,
+            }
+          }
+        }
+        if (ehItemDps(it.nome)) {
+          const nome = micro ? NOME_DPS_CA : NOME_DPS
+          return it.nome === nome ? it : { ...it, nome }
         }
         if (ehItemEstrutura(it.nome)) return { ...it, nome: nomeItemEstrutura(prev.tipoInstalacao) }
         return it
@@ -260,12 +275,12 @@ export default function KitGeradorPage() {
       // (não duplica quando os DPS já estão descritos em outro item, ex.: "... + 4 DPS CC 1000V 40 kA")
       if (!itens.some((it) => ehItemDps(it.nome) || /40\s?kA/i.test(it.nome))) {
         const idxSb = itens.findIndex((it) => ehItemStringBox(it.nome))
-        const dps = { nome: NOME_DPS, qtd: 4, incluido: true, padrao: true }
+        const dps = { nome: micro ? NOME_DPS_CA : NOME_DPS, qtd: 4, incluido: true, padrao: true }
         itens = [...itens.slice(0, idxSb + 1), dps, ...itens.slice(idxSb + 1)]
       }
       return JSON.stringify(itens) === JSON.stringify(prev.itens) ? prev : { ...prev, itens }
     })
-  }, [conferencia.stringBoxes, form.tipoInstalacao])
+  }, [conferencia.stringBoxes, conferencia.soMicro, form.tipoInstalacao])
 
   // Aplica quantidade sugerida no primeiro módulo com base no consumo do cliente
   const aplicarQtdSugeridaConsumo = useCallback(() => {

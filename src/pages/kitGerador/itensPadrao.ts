@@ -20,6 +20,8 @@ export const ROTULO_INSTALACAO: Record<TipoInstalacao, string> = {
 
 // 4 DPS por orçamento (regra comercial da Ecosolar)
 export const NOME_DPS = 'DPS CC 1000V 40 kA Clamper — proteção contra surtos'
+// Com microinversor não há strings CC: a proteção fica no lado CA (quadro)
+export const NOME_DPS_CA = 'DPS CA 275V 45 kA Clamper — proteção contra surtos no quadro'
 
 // Texto da estrutura de acordo com o tipo de instalação (solo não sai mais como "telhado")
 const ESTRUTURA_DETALHE: Record<TipoInstalacao, string> = {
