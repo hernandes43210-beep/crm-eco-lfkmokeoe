@@ -259,6 +259,11 @@ routerAdd('GET', '/backend/v1/propostas/public/{token}', (e) => {
           categoria: kit.getString('categoria'),
           descricao: kit.getString('descricao'),
           string_box: kit.getString('string_box') || '',
+          // Campos JSON do kit gerado (podem vir como string ou objeto/array) —
+          // necessários para a proposta montar a tabela completa do kit (baterias inclusas)
+          painel: kit.get('painel') || undefined,
+          inversor: kit.get('inversor') || undefined,
+          bateria: kit.get('bateria') || undefined,
           imagem_ia: kitImgIa,
           imagem_ia_url: kitImgIa
             ? '/api/files/' + kit.collection().id + '/' + kit.id + '/' + kitImgIa

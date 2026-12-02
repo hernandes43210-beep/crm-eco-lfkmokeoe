@@ -450,6 +450,9 @@ export const ProposalsService = {
                 categoria: expandedKit.categoria,
                 descricao: expandedKit.descricao,
                 string_box: (expandedKit as any).string_box || undefined,
+                painel: (expandedKit as any).painel || undefined,
+                inversor: (expandedKit as any).inversor || undefined,
+                bateria: (expandedKit as any).bateria || undefined,
                 imagem_ia: expandedKit.imagem_ia,
                 imagem_ia_url:
                   expandedKit.id && expandedKit.imagem_ia

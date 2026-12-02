@@ -209,6 +209,18 @@ export default function PropostaPublica() {
 
   const handleDownloadPDF = () => {
     if (!proposta) return
+    // Fallback de baterias: quando o campo kit_baterias da proposta não vier
+    // preenchido, monta o JSON { linhas: [...] } a partir do kit expandido
+    // (mesma estratégia do LeadDetail.handleDownloadPDF).
+    const bateriasFallback = (() => {
+      const bateria = proposta.kit?.bateria as unknown
+      if (!bateria || (Array.isArray(bateria) && bateria.length === 0)) return undefined
+      try {
+        return JSON.stringify({ linhas: bateria })
+      } catch {
+        return undefined
+      }
+    })()
     openProposalPDFPrint({
       id: proposta.id,
       token_publico: proposta.token_publico,
@@ -243,7 +255,7 @@ export default function PropostaPublica() {
         undefined,
       kit_tipo_estrutura:
         (proposta as any)?.kit_tipo_estrutura || proposta.kit?.tipo_estrutura || undefined,
-      kit_baterias: (proposta as any)?.kit_baterias || undefined,
+      kit_baterias: (proposta as any)?.kit_baterias || bateriasFallback,
       cliente: {
         nome: proposta.lead?.nome || 'Cliente',
         email: proposta.lead?.email,

@@ -472,6 +472,10 @@ export interface Kit extends RecordModel {
   potencia_painel_w?: number
   potencia_inversor_kw?: number
   tipo_estrutura?: KitTipoEstrutura | ''
+  /** Campos JSON do kit gerado — podem chegar como objeto ou string JSON do PocketBase. */
+  painel?: unknown
+  inversor?: unknown
+  bateria?: unknown
   imagem_ia?: string
   imagem_ia_prompt?: string
   created: string
@@ -812,6 +816,10 @@ export interface PublicProposta {
     qtd_inversores?: number
     potencia_inversor_kw?: number
     tipo_estrutura?: KitTipoEstrutura | ''
+    /** Campos JSON do kit gerado — podem chegar como objeto ou string JSON do PocketBase. */
+    painel?: unknown
+    inversor?: unknown
+    bateria?: unknown
     imagem_ia?: string
     imagem_ia_url?: string
   }
