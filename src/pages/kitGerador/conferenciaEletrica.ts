@@ -12,11 +12,23 @@ export interface InfoInversor {
 // MPPT dos inversores vendidos pela BelEnergy (lidos no "Detalhes" do configurador em 02/12/2026).
 // A ordem importa: a primeira regra que casar vale.
 const TABELA_INVERSORES: Array<[RegExp, InfoInversor]> = [
-  [/SUN2000-(7\.5|8|10)K-LC0|INVHW-MO-220V-(7\.5|10)KW/i, { mppt: 3, entradasPorMppt: 1, vMaxCc: 600 }],
-  [/SUN2000-[2-6](\.\d+)?KTL-L1|INVHW-MO-220V-[3-6]KW/i, { mppt: 2, entradasPorMppt: 1, vMaxCc: 600 }],
-  [/SG(7\.5|8\.0|10)RS-L2|INVSG-MO-220V-(7\.5|10)KW/i, { mppt: 3, entradasPorMppt: 1, vMaxCc: 600 }],
+  [
+    /SUN2000-(7\.5|8|10)K-LC0|INVHW-MO-220V-(7\.5|10)KW/i,
+    { mppt: 3, entradasPorMppt: 1, vMaxCc: 600 },
+  ],
+  [
+    /SUN2000-[2-6](\.\d+)?KTL-L1|INVHW-MO-220V-[3-6]KW/i,
+    { mppt: 2, entradasPorMppt: 1, vMaxCc: 600 },
+  ],
+  [
+    /SG(7\.5|8\.0|10)RS-L2|INVSG-MO-220V-(7\.5|10)KW/i,
+    { mppt: 3, entradasPorMppt: 1, vMaxCc: 600 },
+  ],
   [/SG3(\.0)?RS-L|INVSG-MO-220V-3KW/i, { mppt: 1, entradasPorMppt: 1, vMaxCc: 600 }],
-  [/SG(4\.0|4\.6|5\.0|6\.0)RS-L|INVSG-MO-220V-[56]KW/i, { mppt: 2, entradasPorMppt: 1, vMaxCc: 600 }],
+  [
+    /SG(4\.0|4\.6|5\.0|6\.0)RS-L|INVSG-MO-220V-[56]KW/i,
+    { mppt: 2, entradasPorMppt: 1, vMaxCc: 600 },
+  ],
 ]
 
 // Tensão de circuito aberto (Voc) dos painéis mais usados. Sem cadastro, usa estimativa conservadora.
@@ -121,9 +133,7 @@ export function conferirKit(opcoes: {
     }
   }
 
-  const vMaxCc = unidades.length
-    ? Math.min(...unidades.map((u) => u.info?.vMaxCc ?? 600))
-    : 600
+  const vMaxCc = unidades.length ? Math.min(...unidades.map((u) => u.info?.vMaxCc ?? 600)) : 600
   const maxPorString = maxModulosPorString(vocMax, vMaxCc)
 
   if (totalPaineis === 0 || unidades.length === 0) {
@@ -155,10 +165,14 @@ export function conferirKit(opcoes: {
   }
 
   const stringBoxes: Record<string, number> = {}
-  for (const u of unidades) if (u.stringBox) stringBoxes[u.stringBox] = (stringBoxes[u.stringBox] || 0) + 1
+  for (const u of unidades)
+    if (u.stringBox) stringBoxes[u.stringBox] = (stringBoxes[u.stringBox] || 0) + 1
 
   const descricaoStrings = unidades
-    .map((u, i) => `inv. ${i + 1}: ${u.strings.join('+') || '0'}${u.info ? ` (${u.info.mppt} MPPT)` : ''}`)
+    .map(
+      (u, i) =>
+        `inv. ${i + 1}: ${u.strings.join('+') || '0'}${u.info ? ` (${u.info.mppt} MPPT)` : ''}`,
+    )
     .join(' · ')
 
   if (algumErroMppt) {
@@ -205,7 +219,10 @@ export function conferirKit(opcoes: {
       texto: 'Cliente trifásico com inversor monofásico: confira o balanceamento entre as fases.',
     })
   } else {
-    checks.push({ nivel: 'ok', texto: `Inversor compatível com a ligação ${opcoes.ligacao.toLowerCase()}.` })
+    checks.push({
+      nivel: 'ok',
+      texto: `Inversor compatível com a ligação ${opcoes.ligacao.toLowerCase()}.`,
+    })
   }
 
   // Overload (sobrecarga CC/CA)

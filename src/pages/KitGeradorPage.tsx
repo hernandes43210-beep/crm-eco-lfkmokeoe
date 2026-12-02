@@ -241,7 +241,14 @@ export default function KitGeradorPage() {
         geracaoMensal: calc.geracaoMensal,
         relacao: calc.relacao,
       }),
-    [form.painelLinhas, form.inversorLinhas, form.ligacao, form.consumo, calc.geracaoMensal, calc.relacao],
+    [
+      form.painelLinhas,
+      form.inversorLinhas,
+      form.ligacao,
+      form.consumo,
+      calc.geracaoMensal,
+      calc.relacao,
+    ],
   )
 
   // Mantém os itens padrão coerentes com o kit: string box sugerida, 4 DPS e texto da estrutura
