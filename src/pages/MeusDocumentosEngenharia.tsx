@@ -34,6 +34,7 @@ import {
   formatarEnderecoCompleto,
   formatarCidadeUf,
   obterLinkMaps,
+  resolverLocalizacao,
 } from '@/utils/formatadorLocalizacao'
 import { KanbanHomologacao } from '@/components/KanbanHomologacao'
 import { PainelPagamentoProjetos } from '@/components/PainelPagamentoProjetos'
@@ -797,6 +798,15 @@ export default function MeusDocumentosEngenharia() {
                 const temDocNaoVisualizado = docs.some((d) => !d.visualizado_em)
                 const dossieNaoVisualizado = dossie && !dossie.visualizado_em
                 const temNovidades = temDocNaoVisualizado || dossieNaoVisualizado
+                // Localização resolvida: 0,0 tratado como não informado; link real do lead tem prioridade
+                const locRender = resolverLocalizacao({
+                  ...dossie,
+                  endereco: lead.endereco,
+                  bairro: lead.bairro,
+                  cidade: lead.cidade,
+                  estado: lead.estado,
+                  cep: lead.cep,
+                })
 
                 return (
                   <Card
@@ -1030,14 +1040,7 @@ export default function MeusDocumentosEngenharia() {
                                 Localização do Projeto
                               </span>
                               {(() => {
-                                const mapUrl = obterLinkMaps({
-                                  ...dossie,
-                                  endereco: lead.endereco,
-                                  bairro: lead.bairro,
-                                  cidade: lead.cidade,
-                                  estado: lead.estado,
-                                  cep: lead.cep,
-                                })
+                                const mapUrl = locRender.link
                                 return mapUrl ? (
                                   <a
                                     href={mapUrl}
@@ -1074,15 +1077,12 @@ export default function MeusDocumentosEngenharia() {
                               })}
                             </p>
 
-                            {dossie.latitude !== undefined &&
-                              dossie.latitude !== null &&
-                              dossie.longitude !== undefined &&
-                              dossie.longitude !== null && (
-                                <p className="text-[10px] text-slate-500 font-mono-numbers">
-                                  Coordenadas: {dossie.latitude.toFixed(5)},{' '}
-                                  {dossie.longitude.toFixed(5)}
-                                </p>
-                              )}
+                            {locRender.latitude !== null && locRender.longitude !== null && (
+                              <p className="text-[10px] text-slate-500 font-mono-numbers">
+                                Coordenadas: {locRender.latitude.toFixed(5)},{' '}
+                                {locRender.longitude.toFixed(5)}
+                              </p>
+                            )}
 
                             <div className="pt-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                               <div>

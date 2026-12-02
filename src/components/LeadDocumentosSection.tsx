@@ -41,7 +41,7 @@ import {
   LeadDocumentosService,
 } from '@/services/leadDocumentos'
 import { extrairComponentesKit } from '@/lib/quickKitUtils'
-import { resolverLocalizacao } from '@/utils/formatadorLocalizacao'
+import { resolverLocalizacao, DadosLocalizacaoBase } from '@/utils/formatadorLocalizacao'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'

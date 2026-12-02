@@ -23,7 +23,7 @@ import {
   Trash2,
   Receipt,
 } from 'lucide-react'
-import { formatarEnderecoCompleto, obterLinkMaps } from '@/utils/formatadorLocalizacao'
+import { formatarEnderecoCompleto, resolverLocalizacao } from '@/utils/formatadorLocalizacao'
 import { formatDateBR, formatDateTimeBR } from '@/lib/solarUtils'
 import { useAuth } from '@/context/AuthContext'
 import { ProjetoPagoBloco } from '@/components/ProjetoPagoBloco'
@@ -303,7 +303,7 @@ export function KanbanHomologacao({
                               const enderecoTexto = formatarEnderecoCompleto(hom)
                               if (!enderecoTexto || enderecoTexto === 'Localização não informada')
                                 return null
-                              const mapLink = obterLinkMaps(hom)
+                              const mapLink = resolverLocalizacao(hom).link
 
                               return (
                                 <div className="flex items-center justify-between gap-1 mt-0.5">

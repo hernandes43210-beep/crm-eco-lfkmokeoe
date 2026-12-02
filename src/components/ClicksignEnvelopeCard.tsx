@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { AssinaturaEnvelope, Lead } from '@/types/crm'
 import { getEnvelopeStatusBadge, buildWhatsAppSigningUrl } from '@/utils/clicksignUtils'
+import { resolverLocalizacao, linkMapsZerado } from '@/utils/formatadorLocalizacao'
 import { ClicksignService } from '@/services/clicksign'
 import { useToast } from '@/hooks/use-toast'
 import {
@@ -79,16 +80,11 @@ export function ClicksignEnvelopeCard({ envelope, lead, onUpdated }: ClicksignEn
     }
   }
 
+  // Localização canônica: 0,0 tratado como não informado; prioriza link real do lead
   const resolvedLocalizacao =
-    envelope.localizacao_cliente ||
-    lead.localizacao_maps_url ||
-    lead.localizacao_link ||
-    (lead.latitude !== undefined &&
-    lead.latitude !== null &&
-    lead.longitude !== undefined &&
-    lead.longitude !== null
-      ? `https://www.google.com/maps?q=${lead.latitude},${lead.longitude}`
-      : undefined)
+    envelope.localizacao_cliente && !linkMapsZerado(envelope.localizacao_cliente)
+      ? envelope.localizacao_cliente
+      : (resolverLocalizacao(lead).link ?? undefined)
 
   const whatsAppUrl = envelope.link_assinatura
     ? buildWhatsAppSigningUrl({

@@ -54,22 +54,54 @@ routerAdd(
     const signerTelefone = (body.signer_telefone || '').replace(/\D/g, '')
     const pdfBase64Raw = (body.pdf_base64 || '').trim()
     const envelopeNomeParam = (body.envelope_nome || '').trim()
-    const localizacaoLink = (body.localizacao_link || '').trim()
-    const latitudeParam =
-      body.latitude !== undefined && body.latitude !== null && body.latitude !== ''
-        ? Number(body.latitude)
-        : null
-    const longitudeParam =
-      body.longitude !== undefined && body.longitude !== null && body.longitude !== ''
-        ? Number(body.longitude)
-        : null
-    const localizacaoMapsUrl = (body.localizacao_maps_url || '').trim()
-    const localizacaoCliente = (
-      body.localizacao_cliente ||
-      localizacaoMapsUrl ||
-      localizacaoLink ||
-      ''
-    ).trim()
+    // ==== Localização canônica: 0,0 é tratado como "não informado" ====
+    // Coordenadas zeradas geravam links google.com/maps?q=0,0 (meio do oceano) no payload do envelope.
+    const ZERO_MAPS_LINK_RE =
+      /maps[\s\S]*[?&]q=0(?:[.,]0+)?\s*,\s*0(?:[.,]0+)?|maps[\s\S]*@0(?:[.,]0+)?\s*,\s*0(?:[.,]0+)?/i
+
+    const saoZero = (lat, lng) => {
+      if (lat === null || lng === null) return false
+      const latN = typeof lat === 'number' ? lat : parseFloat(String(lat))
+      const lngN = typeof lng === 'number' ? lng : parseFloat(String(lng))
+      if (isNaN(latN) || isNaN(lngN)) return false
+      return latN === 0 && lngN === 0
+    }
+
+    const linkZerado = (url) => (!url ? false : ZERO_MAPS_LINK_RE.test(String(url)))
+
+    const extrairCoordsDoLink = (url) => {
+      if (!url) return null
+      const m =
+        String(url).match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/) ||
+        String(url).match(/[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i)
+      if (!m) return null
+      const la = parseFloat(m[1])
+      const ln = parseFloat(m[2])
+      if (isNaN(la) || isNaN(ln)) return null
+      if (la < -90 || la > 90 || ln < -180 || ln > 180) return null
+      if (saoZero(la, ln)) return null
+      return { latitude: la, longitude: ln }
+    }
+
+    const numValido = (v) => {
+      if (v === undefined || v === null || v === '') return null
+      const n = typeof v === 'number' ? v : Number(v)
+      return isNaN(n) ? null : n
+    }
+
+    // Valores crus vindos do frontend (resolvidos contra o lead após carregá-lo)
+    let latitudeParam = numValido(body.latitude)
+    let longitudeParam = numValido(body.longitude)
+    if (saoZero(latitudeParam, longitudeParam)) {
+      latitudeParam = null
+      longitudeParam = null
+    }
+    let localizacaoLink = (body.localizacao_link || '').trim()
+    let localizacaoMapsUrl = (body.localizacao_maps_url || '').trim()
+    if (linkZerado(localizacaoLink)) localizacaoLink = ''
+    if (linkZerado(localizacaoMapsUrl)) localizacaoMapsUrl = ''
+    let localizacaoCliente = (body.localizacao_cliente || '').trim()
+    if (linkZerado(localizacaoCliente)) localizacaoCliente = ''
 
     if (!leadId) {
       return e.json(400, { error: 'O identificador do lead (lead_id) é obrigatório.' })
@@ -87,6 +119,39 @@ routerAdd(
       leadRecord = $app.findRecordById('leads', leadId)
     } catch (_) {
       return e.json(404, { error: 'Lead não encontrado.' })
+    }
+
+    // 2.1 Resolver localização final: prioriza o link real do lead, descarta 0,0
+    // e extrai coordenadas de um link válido do Maps quando possível.
+    const leadLinkSalvo = leadRecord.getString('localizacao_link') || ''
+    if (!localizacaoLink && leadLinkSalvo) {
+      localizacaoLink = leadLinkSalvo
+    }
+    if (linkZerado(localizacaoLink)) localizacaoLink = ''
+
+    let localizacaoMapsUrlFinal = localizacaoMapsUrl
+    if (!localizacaoMapsUrlFinal) {
+      const leadMapsSalvo = leadRecord.getString('localizacao_maps_url') || ''
+      localizacaoMapsUrlFinal = linkZerado(leadMapsSalvo) ? '' : leadMapsSalvo
+    }
+    if (linkZerado(localizacaoMapsUrlFinal)) localizacaoMapsUrlFinal = ''
+    localizacaoMapsUrl = localizacaoMapsUrlFinal
+
+    // Extrair coordenadas do link válido quando não houver coords numéricas
+    if (!latitudeParam || !longitudeParam) {
+      const coords = extrairCoordsDoLink(localizacaoLink) || extrairCoordsDoLink(localizacaoMapsUrl)
+      if (coords) {
+        latitudeParam = coords.latitude
+        longitudeParam = coords.longitude
+        if (!localizacaoLink) {
+          localizacaoLink =
+            'https://www.google.com/maps?q=' + coords.latitude + ',' + coords.longitude
+        }
+      }
+    }
+
+    if (!localizacaoCliente) {
+      localizacaoCliente = localizacaoLink || localizacaoMapsUrl
     }
 
     // 2. Obter ou validar o documento formalizado

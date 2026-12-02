@@ -70,6 +70,86 @@ routerAdd(
     const remetenteNome = auth.getString('name') || auth.getString('email') || 'Equipe Comercial'
     const leadNome = leadRecord.getString('nome') || 'Lead sem nome'
 
+    // ==== Localização canônica: 0,0 é tratado como "não informado" ====
+    // Coordenadas zeradas geravam links google.com/maps?q=0,0 (meio do oceano) no dossiê.
+    const ZERO_MAPS_LINK_RE =
+      /maps[\s\S]*[?&]q=0(?:[.,]0+)?\s*,\s*0(?:[.,]0+)?|maps[\s\S]*@0(?:[.,]0+)?\s*,\s*0(?:[.,]0+)?/i
+
+    const saoZero = (lat, lng) => {
+      if (lat === null || lng === null) return false
+      const latN = typeof lat === 'number' ? lat : parseFloat(String(lat))
+      const lngN = typeof lng === 'number' ? lng : parseFloat(String(lng))
+      if (isNaN(latN) || isNaN(lngN)) return false
+      return latN === 0 && lngN === 0
+    }
+
+    const linkZerado = (url) => (!url ? false : ZERO_MAPS_LINK_RE.test(String(url)))
+
+    const extrairCoordsDoLink = (url) => {
+      if (!url) return null
+      const m =
+        String(url).match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/) ||
+        String(url).match(/[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i)
+      if (!m) return null
+      const la = parseFloat(m[1])
+      const ln = parseFloat(m[2])
+      if (isNaN(la) || isNaN(ln)) return null
+      if (la < -90 || la > 90 || ln < -180 || ln > 180) return null
+      if (saoZero(la, ln)) return null
+      return { latitude: la, longitude: ln }
+    }
+
+    const pickNum = (doPayload, doLead) => {
+      if (doPayload !== undefined && doPayload !== null && doPayload !== '') {
+        const n = typeof doPayload === 'number' ? doPayload : Number(doPayload)
+        if (!isNaN(n)) return n
+      }
+      if (doLead !== null && doLead !== undefined) {
+        const n = Number(doLead)
+        if (!isNaN(n)) return n
+      }
+      return null
+    }
+
+    // Resolve lat/lng/links: descarta 0,0 e links quebrados; extrai coords do link válido
+    const resolverLoc = (payload) => {
+      let lat = pickNum(payload ? payload.latitude : undefined, leadRecord.get('latitude'))
+      let lng = pickNum(payload ? payload.longitude : undefined, leadRecord.get('longitude'))
+      if (saoZero(lat, lng)) {
+        lat = null
+        lng = null
+      }
+
+      let mapsUrl =
+        payload && payload.localizacao_maps_url && !linkZerado(payload.localizacao_maps_url)
+          ? payload.localizacao_maps_url
+          : leadRecord.getString('localizacao_maps_url') || ''
+      let locLink =
+        payload && payload.localizacao_link && !linkZerado(payload.localizacao_link)
+          ? payload.localizacao_link
+          : leadRecord.getString('localizacao_link') || ''
+      if (linkZerado(mapsUrl)) mapsUrl = ''
+      if (linkZerado(locLink)) locLink = ''
+
+      let coords = lat !== null && lng !== null ? { latitude: lat, longitude: lng } : null
+      if (!coords) {
+        coords = extrairCoordsDoLink(locLink) || extrairCoordsDoLink(mapsUrl)
+      }
+      if (coords) {
+        lat = coords.latitude
+        lng = coords.longitude
+        if (!locLink) {
+          locLink = 'https://www.google.com/maps?q=' + coords.latitude + ',' + coords.longitude
+        }
+      }
+      return {
+        latitude: lat,
+        longitude: lng,
+        localizacao_maps_url: mapsUrl,
+        localizacao_link: locLink,
+      }
+    }
+
     // 3. Buscar documentos do lead
     let docs = []
     try {
@@ -195,33 +275,13 @@ routerAdd(
             : leadRecord.getString('cep') || ''
         novoDossie.set('cliente_cep', clienteCep)
 
-        const latitudeVal =
-          typeof dossiePayload.latitude === 'number'
-            ? dossiePayload.latitude
-            : leadRecord.get('latitude') !== null && leadRecord.get('latitude') !== undefined
-              ? Number(leadRecord.get('latitude'))
-              : null
-        if (latitudeVal !== null && !isNaN(latitudeVal)) {
-          novoDossie.set('latitude', latitudeVal)
+        const locResolvidaDossie = resolverLoc(dossiePayload)
+        if (locResolvidaDossie.latitude !== null && locResolvidaDossie.longitude !== null) {
+          novoDossie.set('latitude', locResolvidaDossie.latitude)
+          novoDossie.set('longitude', locResolvidaDossie.longitude)
         }
-
-        const longitudeVal =
-          typeof dossiePayload.longitude === 'number'
-            ? dossiePayload.longitude
-            : leadRecord.get('longitude') !== null && leadRecord.get('longitude') !== undefined
-              ? Number(leadRecord.get('longitude'))
-              : null
-        if (longitudeVal !== null && !isNaN(longitudeVal)) {
-          novoDossie.set('longitude', longitudeVal)
-        }
-
-        const mapsUrl =
-          dossiePayload.localizacao_maps_url || leadRecord.getString('localizacao_maps_url') || ''
-        novoDossie.set('localizacao_maps_url', mapsUrl)
-
-        const locLink =
-          dossiePayload.localizacao_link || leadRecord.getString('localizacao_link') || ''
-        novoDossie.set('localizacao_link', locLink)
+        novoDossie.set('localizacao_maps_url', locResolvidaDossie.localizacao_maps_url)
+        novoDossie.set('localizacao_link', locResolvidaDossie.localizacao_link)
 
         if (dossiePayload.unidade_consumidora)
           novoDossie.set('unidade_consumidora', String(dossiePayload.unidade_consumidora).trim())
@@ -278,12 +338,13 @@ routerAdd(
         novoDossie.set('endereco_instalacao', leadRecord.getString('endereco') || '')
         novoDossie.set('cliente_bairro', leadRecord.getString('bairro') || '')
         novoDossie.set('cliente_cep', leadRecord.getString('cep') || '')
-        if (leadRecord.get('latitude'))
-          novoDossie.set('latitude', Number(leadRecord.get('latitude')))
-        if (leadRecord.get('longitude'))
-          novoDossie.set('longitude', Number(leadRecord.get('longitude')))
-        novoDossie.set('localizacao_maps_url', leadRecord.getString('localizacao_maps_url') || '')
-        novoDossie.set('localizacao_link', leadRecord.getString('localizacao_link') || '')
+        const locFallback = resolverLoc(null)
+        if (locFallback.latitude !== null && locFallback.longitude !== null) {
+          novoDossie.set('latitude', locFallback.latitude)
+          novoDossie.set('longitude', locFallback.longitude)
+        }
+        novoDossie.set('localizacao_maps_url', locFallback.localizacao_maps_url)
+        novoDossie.set('localizacao_link', locFallback.localizacao_link)
         if (leadRecord.get('consumo_mensal_kwh'))
           novoDossie.set('consumo_medio_kwh', Number(leadRecord.get('consumo_mensal_kwh')))
         novoDossie.set('tipo_instalacao', 'telhado')
@@ -362,32 +423,13 @@ routerAdd(
         'cliente_cep',
         dossiePayload?.cliente_cep || leadRecord.getString('cep') || '',
       )
-      const homLat =
-        typeof dossiePayload?.latitude === 'number'
-          ? dossiePayload.latitude
-          : leadRecord.get('latitude') !== null && leadRecord.get('latitude') !== undefined
-            ? Number(leadRecord.get('latitude'))
-            : null
-      if (homLat !== null && !isNaN(homLat)) {
-        recHomologacao.set('latitude', homLat)
+      const locResolvidaHom = resolverLoc(dossiePayload)
+      if (locResolvidaHom.latitude !== null && locResolvidaHom.longitude !== null) {
+        recHomologacao.set('latitude', locResolvidaHom.latitude)
+        recHomologacao.set('longitude', locResolvidaHom.longitude)
       }
-      const homLng =
-        typeof dossiePayload?.longitude === 'number'
-          ? dossiePayload.longitude
-          : leadRecord.get('longitude') !== null && leadRecord.get('longitude') !== undefined
-            ? Number(leadRecord.get('longitude'))
-            : null
-      if (homLng !== null && !isNaN(homLng)) {
-        recHomologacao.set('longitude', homLng)
-      }
-      recHomologacao.set(
-        'localizacao_maps_url',
-        dossiePayload?.localizacao_maps_url || leadRecord.getString('localizacao_maps_url') || '',
-      )
-      recHomologacao.set(
-        'localizacao_link',
-        dossiePayload?.localizacao_link || leadRecord.getString('localizacao_link') || '',
-      )
+      recHomologacao.set('localizacao_maps_url', locResolvidaHom.localizacao_maps_url)
+      recHomologacao.set('localizacao_link', locResolvidaHom.localizacao_link)
       recHomologacao.set('unidade_consumidora', dossiePayload?.unidade_consumidora || '')
 
       if (dossiePayload && typeof dossiePayload.potencia_total_kwp === 'number') {
@@ -637,20 +679,10 @@ routerAdd(
         const cidade = dossiePayload.cliente_cidade || leadRecord.getString('cidade') || ''
         const uf = dossiePayload.cliente_estado || leadRecord.getString('estado') || ''
         const cep = dossiePayload.cliente_cep || leadRecord.getString('cep') || ''
-        const lat =
-          typeof dossiePayload.latitude === 'number'
-            ? dossiePayload.latitude
-            : leadRecord.get('latitude')
-              ? Number(leadRecord.get('latitude'))
-              : null
-        const lng =
-          typeof dossiePayload.longitude === 'number'
-            ? dossiePayload.longitude
-            : leadRecord.get('longitude')
-              ? Number(leadRecord.get('longitude'))
-              : null
-        const mapsUrlEmail =
-          dossiePayload.localizacao_maps_url || leadRecord.getString('localizacao_maps_url') || ''
+        const locEmail = resolverLoc(dossiePayload)
+        const lat = locEmail.latitude
+        const lng = locEmail.longitude
+        const mapsUrlEmail = locEmail.localizacao_link || locEmail.localizacao_maps_url || ''
 
         const endParts = []
         if (logradouro) endParts.push(logradouro)
