@@ -74,7 +74,9 @@ export function BlocoQuantidadeInversor({
   relacao: number | null
   relacaoTipo?: 'sub' | 'ok' | 'sobre' | 'critica'
 }) {
-  const relacaoTexto = relacao ? `${(relacao * 100).toFixed(0)}%` : '—'
+  // Mesmo formato do Resumo: sobrecarga acima da potência do inversor (ex.: +10%)
+  const sobrecarga = relacao ? Math.round((relacao - 1) * 100) : null
+  const relacaoTexto = sobrecarga === null ? '—' : `${sobrecarga >= 0 ? '+' : ''}${sobrecarga}%`
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#3c4a63]">
       <span>
@@ -143,7 +145,7 @@ export function CartaoPerfil({
             placeholder="4,5"
             inputMode="decimal"
           />
-          <span className="text-[10px] text-[#8a94a8]">MS e Centro-Oeste: ~4,5 a 5,2</span>
+          <span className="text-[10px] text-[#8a94a8]">Rondônia: ~4,5 a 4,9 (padrão 4,5)</span>
         </div>
         <div>
           <Label className="text-xs">Perdas do sistema (%)</Label>

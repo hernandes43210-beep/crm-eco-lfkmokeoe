@@ -128,7 +128,7 @@ export function estadoInicial(
     consumo: '600',
     sol: '4.5',
     perdas: '20',
-    ligacao: 'Trifásica',
+    ligacao: 'Monofásica',
     painelLinhas:
       paineis && paineis.length > 0
         ? [

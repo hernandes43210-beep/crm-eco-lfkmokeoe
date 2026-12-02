@@ -18,6 +18,28 @@ export const ROTULO_INSTALACAO: Record<TipoInstalacao, string> = {
   Carport: 'carport (estacionamento)',
 }
 
+// 4 DPS por orçamento (regra comercial da Ecosolar)
+export const NOME_DPS = 'DPS CC 1000V 40 kA Clamper — proteção contra surtos'
+
+// Texto da estrutura de acordo com o tipo de instalação (solo não sai mais como "telhado")
+const ESTRUTURA_DETALHE: Record<TipoInstalacao, string> = {
+  Fibrocimento: 'Estrutura para telhado de fibrocimento — perfis de alumínio + haste inox',
+  Cerâmico: 'Estrutura para telhado cerâmico — perfis de alumínio + gancho inox',
+  Metálico: 'Estrutura para telha metálica — perfis de alumínio + suporte pé em L / mini trilho',
+  Laje: 'Estrutura para laje — triângulos de alumínio com inclinação',
+  Solo: 'Estrutura de solo — mesa em aço zinco-magnésio, isopleta 45 m/s',
+  'Solo monoposte': 'Estrutura de solo monoposte — poste e mesa em aço galvanizado',
+  Carport: 'Estrutura carport (estacionamento) — pórtico metálico',
+}
+
+export function nomeItemEstrutura(tipo: TipoInstalacao): string {
+  return ESTRUTURA_DETALHE[tipo] || `Estrutura para ${ROTULO_INSTALACAO[tipo] || tipo}`
+}
+
+export const ehItemEstrutura = (nome: string) => /^estrutura/i.test(nome.trim())
+export const ehItemStringBox = (nome: string) => /^string box/i.test(nome.trim())
+export const ehItemDps = (nome: string) => /^dps/i.test(nome.trim())
+
 export const itensPadrao = (
   qtdInversores: number = 1,
   tipo: TipoInstalacao = 'Fibrocimento',
@@ -29,7 +51,13 @@ export const itensPadrao = (
     padrao: true,
   },
   {
-    nome: `Estrutura para ${ROTULO_INSTALACAO[tipo]} — perfis de alumínio + fixação inox`,
+    nome: NOME_DPS,
+    qtd: 4,
+    incluido: true,
+    padrao: true,
+  },
+  {
+    nome: nomeItemEstrutura(tipo),
     qtd: 1,
     incluido: true,
     padrao: true,
