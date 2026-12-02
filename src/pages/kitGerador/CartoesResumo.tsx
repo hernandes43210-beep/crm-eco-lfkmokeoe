@@ -27,6 +27,9 @@ import type { DadosResumo } from './resumoTipos'
 
 export type { DadosResumo, TipoInstalacao }
 
+// Tarifa média estimada da Energisa RO com impostos (R$/kWh), usada só para economia e retorno
+export const TARIFA_REFERENCIA = 1.0
+
 export function LabelResumo({
   label,
   valor,
@@ -87,19 +90,31 @@ export function ResumoKit({
         {dados.relacao !== null && dados.relacao > 0 && (
           <LabelResumo
             label="FDR (Sobrecarga / Overpower)"
-            valor={`${Math.round((dados.relacao - 1) * 100)}%`}
+            valor={`${dados.relacao >= 1 ? '+' : ''}${Math.round((dados.relacao - 1) * 100)}%`}
             destaque
           />
         )}
-        {dados.geracaoMensal && (
+        {!!dados.geracaoMensal && (
           <LabelResumo
             label="Geração mensal estimada"
-            valor={`~${dados.geracaoMensal} kWh/mês`}
+            valor={`~${Math.round(dados.geracaoMensal).toLocaleString('pt-BR')} kWh/mês`}
             destaque
+          />
+        )}
+        {!!dados.geracaoMensal && (
+          <LabelResumo
+            label={`Economia estimada (R$ ${fmt(TARIFA_REFERENCIA)}/kWh)`}
+            valor={`~R$ ${Math.round(dados.geracaoMensal * TARIFA_REFERENCIA).toLocaleString('pt-BR')}/mês`}
+          />
+        )}
+        {!!dados.geracaoMensal && !!dados.precoFinal && dados.precoFinal > 0 && (
+          <LabelResumo
+            label="Retorno do investimento"
+            valor={`~${fmt(dados.precoFinal / (dados.geracaoMensal * TARIFA_REFERENCIA * 12), 1)} anos`}
           />
         )}
         {dados.areaM2 > 0 && (
-          <LabelResumo label="Área de telhado necessária" valor={`~${fmt(dados.areaM2)} m²`} />
+          <LabelResumo label="Área necessária" valor={`~${fmt(dados.areaM2)} m²`} />
         )}
       </div>
 
@@ -226,7 +241,7 @@ export function ResumoKit({
           <span>Preço final sugerido</span>
           {dados.precoFinal !== null && (
             <span className="text-[11px] font-medium text-[#f1c40f]">
-              {fmt(dados.precoFinal / (dados.kwp || 1))} R$/Wp
+              {fmt(dados.precoFinal / ((dados.kwp || 1) * 1000))} R$/Wp
             </span>
           )}
         </div>

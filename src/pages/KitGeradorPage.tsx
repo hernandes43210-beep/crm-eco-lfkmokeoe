@@ -50,6 +50,15 @@ import {
   montarDadosResumo,
 } from './kitGerador/kitCalculos'
 import { qtdPaineisSugerida, fmt, montarNomeKit } from './kitGerador/logica'
+import { conferirKit, textoItemStringBox } from './kitGerador/conferenciaEletrica'
+import { CartaoConferencia } from './kitGerador/CartaoConferencia'
+import {
+  NOME_DPS,
+  nomeItemEstrutura,
+  ehItemEstrutura,
+  ehItemStringBox,
+  ehItemDps,
+} from './kitGerador/itensPadrao'
 import { parseNumeroPtBr } from './kitGerador/formControles'
 import { useConfiguracoesApp } from '@/context/ConfiguracoesContext'
 
@@ -220,6 +229,43 @@ export default function KitGeradorPage() {
       frete: parseNumeroPtBr(form.frete) ?? 0,
     })
   }, [calc, form, distribuidoraEfetiva])
+
+  // Conferência elétrica: strings × MPPT, string box por inversor, ligação, overload e geração
+  const conferencia = useMemo(
+    () =>
+      conferirKit({
+        paineis: form.painelLinhas,
+        inversores: form.inversorLinhas,
+        ligacao: form.ligacao,
+        consumoKwhMes: parseNumeroPtBr(form.consumo) ?? 0,
+        geracaoMensal: calc.geracaoMensal,
+        relacao: calc.relacao,
+      }),
+    [form.painelLinhas, form.inversorLinhas, form.ligacao, form.consumo, calc.geracaoMensal, calc.relacao],
+  )
+
+  // Mantém os itens padrão coerentes com o kit: string box sugerida, 4 DPS e texto da estrutura
+  useEffect(() => {
+    setForm((prev) => {
+      const qtdStringBox = Object.values(conferencia.stringBoxes).reduce((a, q) => a + q, 0)
+      let itens = prev.itens.map((it) => {
+        if (!it.padrao) return it
+        if (ehItemStringBox(it.nome) && qtdStringBox > 0) {
+          return { ...it, nome: textoItemStringBox(conferencia.stringBoxes), qtd: qtdStringBox }
+        }
+        if (ehItemEstrutura(it.nome)) return { ...it, nome: nomeItemEstrutura(prev.tipoInstalacao) }
+        return it
+      })
+      // Kits antigos sem a linha de DPS ganham a linha logo depois da string box
+      // (não duplica quando os DPS já estão descritos em outro item, ex.: "... + 4 DPS CC 1000V 40 kA")
+      if (!itens.some((it) => ehItemDps(it.nome) || /40\s?kA/i.test(it.nome))) {
+        const idxSb = itens.findIndex((it) => ehItemStringBox(it.nome))
+        const dps = { nome: NOME_DPS, qtd: 4, incluido: true, padrao: true }
+        itens = [...itens.slice(0, idxSb + 1), dps, ...itens.slice(idxSb + 1)]
+      }
+      return JSON.stringify(itens) === JSON.stringify(prev.itens) ? prev : { ...prev, itens }
+    })
+  }, [conferencia.stringBoxes, form.tipoInstalacao])
 
   // Aplica quantidade sugerida no primeiro módulo com base no consumo do cliente
   const aplicarQtdSugeridaConsumo = useCallback(() => {
@@ -530,7 +576,7 @@ export default function KitGeradorPage() {
     const texto = `☀️ KIT SOLAR ECOSOLAR
 Potência CC: ${fmt(calc.kwp)} kWp
 Potência CA: ${fmt(calc.kwCa)} kW
-Geração mensal estimada: ~${calc.geracaoMensal} kWh/mês
+Geração mensal estimada: ~${Math.round(calc.geracaoMensal).toLocaleString('pt-BR')} kWh/mês
 
 MÓDULOS:
 ${textoPaineis}
@@ -701,6 +747,9 @@ Valor final sugerido: R$ ${calc.precoFinal.toLocaleString('pt-BR')}`
                     relacaoTipo={calc.relacaoTipo}
                   />
                 </div>
+
+                {/* Conferência elétrica automática */}
+                <CartaoConferencia resultado={conferencia} />
               </CardNumero>
 
               {/* Cartão 4: Baterias (informativo, opcional) */}
