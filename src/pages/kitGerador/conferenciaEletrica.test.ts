@@ -80,6 +80,44 @@ describe('conferirKit', () => {
     expect(r.checks[0].nivel).toBe('erro')
   })
 
+  it('microinversor Sungrow S2500: 8 micros × 4 entradas = 32 módulos, sem string box', () => {
+    const micro: InversorItemForm = {
+      ...huawei('S2500 (MINVSG-MO-220V-2.5KW)', 2.5, 8),
+      marca: 'SUNGROW',
+      tipo: 'Microinversor',
+    }
+    const r = conferirKit({
+      paineis: [ronma(32)],
+      inversores: [micro],
+      ligacao: 'Monofásica',
+      consumoKwhMes: 2200,
+      geracaoMensal: 2142.72,
+      relacao: 19.84 / 20,
+    })
+    expect(r.soMicro).toBe(true)
+    expect(r.stringBoxes).toEqual({})
+    expect(r.checks.some((c) => c.nivel === 'erro')).toBe(false)
+    expect(r.checks[0].texto).toMatch(/8 × 4 entradas = 32 módulos/)
+  })
+
+  it('microinversor com módulos demais é erro e sugere a quantidade certa', () => {
+    const micro: InversorItemForm = {
+      ...huawei('S2500', 2.5, 6),
+      marca: 'SUNGROW',
+      tipo: 'Microinversor',
+    }
+    const r = conferirKit({
+      paineis: [ronma(32)],
+      inversores: [micro],
+      ligacao: 'Monofásica',
+      consumoKwhMes: 0,
+      geracaoMensal: 0,
+      relacao: null,
+    })
+    expect(r.checks[0].nivel).toBe('erro')
+    expect(r.checks[0].texto).toMatch(/Use 8 micros/)
+  })
+
   it('cliente monofásico com inversor trifásico é erro', () => {
     const inv = { ...huawei('SUN2000-10KTL-M1', 10, 1), tipo: 'Trifásico' as const }
     const r = conferirKit({
