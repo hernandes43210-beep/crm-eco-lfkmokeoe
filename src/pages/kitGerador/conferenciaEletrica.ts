@@ -7,11 +7,14 @@ export interface InfoInversor {
   mppt: number
   entradasPorMppt: number
   vMaxCc: number
+  /** Microinversor: 1 módulo por entrada, sem strings CC (não usa string box) */
+  micro?: boolean
 }
 
 // MPPT dos inversores vendidos pela BelEnergy (lidos no "Detalhes" do configurador em 02/12/2026).
 // A ordem importa: a primeira regra que casar vale.
 const TABELA_INVERSORES: Array<[RegExp, InfoInversor]> = [
+  [/S2500|MINVSG-MO-220V-2\.5KW/i, { mppt: 4, entradasPorMppt: 1, vMaxCc: 60, micro: true }],
   [
     /SUN2000-(7\.5|8|10)K-LC0|INVHW-MO-220V-(7\.5|10)KW/i,
     { mppt: 3, entradasPorMppt: 1, vMaxCc: 600 },
@@ -86,6 +89,7 @@ export interface UnidadeInversor {
   rotulo: string
   potenciaKw: number
   info: InfoInversor | null
+  micro: boolean
   paineis: number
   strings: number[]
   stringBox: string | null
@@ -97,7 +101,12 @@ export interface ResultadoConferencia {
   /** string box sugerida agrupada por modelo, ex.: { '1-2E/2S': 2 } */
   stringBoxes: Record<string, number>
   maxPorString: number
+  /** true quando todos os inversores são microinversores (sem string box, proteção no lado CA) */
+  soMicro: boolean
 }
+
+const ehMicro = (tipo: string, info: InfoInversor | null) =>
+  !!info?.micro || /micro/i.test(tipo || '')
 
 export function conferirKit(opcoes: {
   paineis: PainelItemForm[]
@@ -121,11 +130,13 @@ export function conferirKit(opcoes: {
   for (const inv of opcoes.inversores) {
     const qtd = Math.max(0, Math.round(Number(inv.qtd) || 0))
     const info = infoInversor(inv.marca, inv.modelo)
+    const micro = ehMicro(inv.tipo, info)
     for (let i = 0; i < qtd; i++) {
       unidades.push({
         rotulo: `${inv.marca} ${inv.modelo}`.trim(),
         potenciaKw: Number(inv.potenciaKw) || 0,
         info,
+        micro,
         paineis: 0,
         strings: [],
         stringBox: null,
@@ -133,11 +144,17 @@ export function conferirKit(opcoes: {
     }
   }
 
-  const vMaxCc = unidades.length ? Math.min(...unidades.map((u) => u.info?.vMaxCc ?? 600)) : 600
+  const unidadesString = unidades.filter((u) => !u.micro)
+  const unidadesMicro = unidades.filter((u) => u.micro)
+  const soMicro = unidades.length > 0 && unidadesString.length === 0
+
+  const vMaxCc = unidadesString.length
+    ? Math.min(...unidadesString.map((u) => u.info?.vMaxCc ?? 600))
+    : 600
   const maxPorString = maxModulosPorString(vocMax, vMaxCc)
 
   if (totalPaineis === 0 || unidades.length === 0) {
-    return { checks, unidades, stringBoxes: {}, maxPorString }
+    return { checks, unidades, stringBoxes: {}, maxPorString, soMicro }
   }
 
   // Distribui os painéis entre os inversores na proporção da potência
@@ -152,10 +169,46 @@ export function conferirKit(opcoes: {
     restantes -= u.paineis
   })
 
-  // Strings por inversor e string box
+  // Microinversores: 1 módulo por entrada, sem strings CC e sem string box
+  if (unidadesMicro.length) {
+    const porMicro = unidadesMicro[0].info
+      ? unidadesMicro[0].info.mppt * unidadesMicro[0].info.entradasPorMppt
+      : null
+    const paineisMicro = unidadesMicro.reduce((a, u) => a + u.paineis, 0)
+    const capacidade = porMicro !== null ? porMicro * unidadesMicro.length : null
+    if (capacidade === null) {
+      checks.push({
+        nivel: 'aviso',
+        texto:
+          'Microinversor sem cadastro de entradas: confira no datasheet quantos módulos cada um aceita.',
+      })
+    } else if (paineisMicro > capacidade) {
+      checks.push({
+        nivel: 'erro',
+        texto: `Módulos demais para os microinversores: ${paineisMicro} módulos para ${unidadesMicro.length} micro × ${porMicro} entradas = ${capacidade}. Use ${Math.ceil(
+          paineisMicro / porMicro,
+        )} micros.`,
+      })
+    } else {
+      checks.push({
+        nivel: paineisMicro < capacidade ? 'aviso' : 'ok',
+        texto: `Microinversor: ${unidadesMicro.length} × ${porMicro} entradas = ${capacidade} módulos (usando ${paineisMicro})${
+          paineisMicro < capacidade ? ' — sobram entradas livres' : ''
+        }`,
+      })
+    }
+    if (soMicro) {
+      checks.push({
+        nivel: 'ok',
+        texto: 'Sem string box: com microinversor não há strings CC. Proteção: 4 DPS CA no quadro.',
+      })
+    }
+  }
+
+  // Inversores de string: strings por inversor e string box
   let algumErroMppt = false
   let algumDesconhecido = false
-  for (const u of unidades) {
+  for (const u of unidadesString) {
     const nStrings = u.paineis > 0 && maxPorString > 0 ? Math.ceil(u.paineis / maxPorString) : 0
     u.strings = dividirStrings(u.paineis, nStrings)
     const capacidade = u.info ? u.info.mppt * u.info.entradasPorMppt : null
@@ -165,47 +218,49 @@ export function conferirKit(opcoes: {
   }
 
   const stringBoxes: Record<string, number> = {}
-  for (const u of unidades)
+  for (const u of unidadesString)
     if (u.stringBox) stringBoxes[u.stringBox] = (stringBoxes[u.stringBox] || 0) + 1
 
-  const descricaoStrings = unidades
-    .map(
-      (u, i) =>
-        `inv. ${i + 1}: ${u.strings.join('+') || '0'}${u.info ? ` (${u.info.mppt} MPPT)` : ''}`,
-    )
-    .join(' · ')
+  if (unidadesString.length) {
+    const descricaoStrings = unidadesString
+      .map(
+        (u, i) =>
+          `inv. ${i + 1}: ${u.strings.join('+') || '0'}${u.info ? ` (${u.info.mppt} MPPT)` : ''}`,
+      )
+      .join(' · ')
 
-  if (algumErroMppt) {
-    checks.push({
-      nivel: 'erro',
-      texto: `Strings demais para os MPPT do inversor (${descricaoStrings}). Use mais inversores ou um modelo com mais MPPT.`,
-    })
-  } else {
-    checks.push({
-      nivel: algumDesconhecido ? 'aviso' : 'ok',
-      texto: `Strings: ${descricaoStrings} — máx. ${maxPorString} módulos por string${
-        vocEstimado ? ' (Voc do painel estimado)' : ''
-      }`,
-    })
-  }
-  if (algumDesconhecido) {
-    checks.push({
-      nivel: 'aviso',
-      texto: 'Inversor sem MPPT cadastrado: confira no datasheet quantas strings ele aceita.',
-    })
-  }
+    if (algumErroMppt) {
+      checks.push({
+        nivel: 'erro',
+        texto: `Strings demais para os MPPT do inversor (${descricaoStrings}). Use mais inversores ou um modelo com mais MPPT.`,
+      })
+    } else {
+      checks.push({
+        nivel: algumDesconhecido ? 'aviso' : 'ok',
+        texto: `Strings: ${descricaoStrings} — máx. ${maxPorString} módulos por string${
+          vocEstimado ? ' (Voc do painel estimado)' : ''
+        }`,
+      })
+    }
+    if (algumDesconhecido) {
+      checks.push({
+        nivel: 'aviso',
+        texto: 'Inversor sem MPPT cadastrado: confira no datasheet quantas strings ele aceita.',
+      })
+    }
 
-  const semStringBox = unidades.some((u) => u.paineis > 0 && !u.stringBox)
-  if (semStringBox) {
-    checks.push({
-      nivel: 'erro',
-      texto: 'Nenhuma string box Clamper de 1, 2 ou 3 entradas atende a quantidade de strings.',
-    })
-  } else {
-    const sb = Object.entries(stringBoxes)
-      .map(([m, q]) => `${q}× ${m}`)
-      .join(' + ')
-    checks.push({ nivel: 'ok', texto: `String box Clamper: ${sb} (1 por inversor)` })
+    const semStringBox = unidadesString.some((u) => u.paineis > 0 && !u.stringBox)
+    if (semStringBox) {
+      checks.push({
+        nivel: 'erro',
+        texto: 'Nenhuma string box Clamper de 1, 2 ou 3 entradas atende a quantidade de strings.',
+      })
+    } else {
+      const sb = Object.entries(stringBoxes)
+        .map(([m, q]) => `${q}× ${m}`)
+        .join(' + ')
+      checks.push({ nivel: 'ok', texto: `String box Clamper: ${sb} (1 por inversor)` })
+    }
   }
 
   // Ligação do cliente × tipo de inversor
@@ -247,7 +302,7 @@ export function conferirKit(opcoes: {
     })
   }
 
-  return { checks, unidades, stringBoxes, maxPorString }
+  return { checks, unidades, stringBoxes, maxPorString, soMicro }
 }
 
 /** Texto do item de string box para a lista de itens do kit. */
