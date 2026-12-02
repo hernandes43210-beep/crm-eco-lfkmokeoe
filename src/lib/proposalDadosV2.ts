@@ -12,6 +12,7 @@ import {
   type InversorJsonValor,
 } from '@/services/kitGerador'
 import { rotuloBateria } from './propostaBaterias'
+import { formatarPotenciaW, formatarPotenciaKw } from './quickKitUtils'
 import { parseCondicoesPagamento } from './paymentConditionsParser'
 import {
   calcularProposta,
@@ -248,14 +249,47 @@ export function proposalDataDePublica(
       : painel?.potencia_w
         ? Math.max(1, Math.round((potenciaKwp * 1000) / Number(painel.potencia_w)))
         : 0
+  // Potência do painel entra no rótulo do item (ex.: "550W") quando o kit informa.
+  // Fallbacks: potência da linha → potência de painel do kit → potência total ÷ qtd de painéis.
+  const potPainelDireta = Number(painel?.potencia_w) > 0 ? Number(painel?.potencia_w) : 0
+  const potPainelKit =
+    Number(
+      kit?.potencia_painel_w ?? (p as unknown as Record<string, unknown>).kit_potencia_painel_w,
+    ) || 0
+  const potPainelDerivada =
+    painelQtdCalc > 0 && potenciaKwp > 0 ? Math.round((potenciaKwp * 1000) / painelQtdCalc) : 0
+  const potPainelW = potPainelDireta || potPainelKit || potPainelDerivada
+  const potPainelTxt = potPainelW > 0 ? ` ${formatarPotenciaW(potPainelW)}` : ''
   const painelNome =
     painel && (painel.marca || painel.modelo)
-      ? `${painel.marca} ${painel.modelo || ''}`.trim()
-      : 'Painel fotovoltaico monocristalino'
+      ? `${painel.marca} ${painel.modelo || ''}`.trim() + potPainelTxt
+      : potPainelW > 0
+        ? `Painel fotovoltaico monocristalino ${formatarPotenciaW(potPainelW)}`
+        : 'Painel fotovoltaico monocristalino'
+  // Potência do inversor entra no rótulo do item (ex.: "5 kW") quando o kit informa.
+  const potInversorTxtDe = (kw: unknown): string => {
+    const n = Number(kw)
+    return Number.isFinite(n) && n > 0 ? ` ${formatarPotenciaKw(n)}` : ''
+  }
   const inversorNome = (() => {
     const inv = inversoresLinhas[0]
-    if (inv) return `${inv.marca} ${inv.modelo || ''}`.trim() || 'Inversor string'
-    return (kit?.marca_inversor || p.kit_marca_inversor || '').trim() || 'Inversor string'
+    if (inv) {
+      const nm = `${inv.marca} ${inv.modelo || ''}`.trim()
+      const comPot = nm + potInversorTxtDe(inv.potencia_kw)
+      return comPot.trim() || 'Inversor string'
+    }
+    const marcaFallback = (kit?.marca_inversor || p.kit_marca_inversor || '').trim()
+    const potKitKw = Number(
+      kit?.potencia_inversor_kw ??
+        (p as unknown as Record<string, unknown>).kit_potencia_inversor_kw,
+    )
+    if (marcaFallback) {
+      const comPot = marcaFallback + potInversorTxtDe(potKitKw)
+      return comPot.trim() || 'Inversor string'
+    }
+    if (Number.isFinite(potKitKw) && potKitKw > 0)
+      return `Inversor string ${formatarPotenciaKw(potKitKw)}`
+    return 'Inversor string'
   })()
   const tipoEstruturaTxt = p.kit_tipo_estrutura || kit?.tipo_estrutura || 'telhado'
   const stringBoxTxt = String(kit?.string_box || p.kit_string_box || '').trim()
@@ -269,7 +303,9 @@ export function proposalDataDePublica(
   })
   if (inversoresLinhas.length > 1) {
     inversoresLinhas.forEach((inv, i) => {
-      const nome = `${inv.marca} ${inv.modelo || ''}`.trim() || 'Inversor string'
+      const nome =
+        `${inv.marca} ${inv.modelo || ''}`.trim() + potInversorTxtDe(inv.potencia_kw) ||
+        'Inversor string'
       itensKit.push({
         qtd: String(inv.qtd || 1),
         item: nome,
