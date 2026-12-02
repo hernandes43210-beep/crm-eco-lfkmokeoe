@@ -32,6 +32,10 @@ export function isValidLongitude(lng: number): boolean {
  * Gera URL canônica do Google Maps a partir de latitude e longitude
  */
 export function buildCanonicalGoogleMapsUrl(lat: number, lng: number): string {
+  if (lat === 0 && lng === 0) {
+    // 0,0 = coordenadas não informadas; sem link canônico válido
+    return ''
+  }
   return `https://www.google.com/maps?q=${lat},${lng}`
 }
 
@@ -246,6 +250,12 @@ export function consolidateLocation(params: {
       (longitude !== undefined && longitude !== null && longitude !== '')
     if (!hasAny) {
       // Nenhum campo preenchido é permitido (opcional)
+      return { isValid: true }
+    }
+
+    // 0,0 em ambos os campos é tratado como "não informado" (coordenadas zeradas
+    // geravam links de Maps apontando para o meio do oceano Atlântico)
+    if (Number(latitude) === 0 && Number(longitude) === 0) {
       return { isValid: true }
     }
 

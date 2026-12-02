@@ -52,7 +52,9 @@ import {
   formatarEnderecoCompleto,
   formatarCidadeUf,
   obterLinkMaps,
+  resolverLocalizacao,
 } from '@/utils/formatadorLocalizacao'
+import type { DadosLocalizacaoBase } from '@/utils/formatadorLocalizacao'
 import { toast } from '@/hooks/use-toast'
 import { formatDateBR, formatDateTimeBR } from '@/lib/solarUtils'
 import { ProjetoPagoBloco } from '@/components/ProjetoPagoBloco'
@@ -81,6 +83,11 @@ export function FichaTrabalhoEngenheiroModal({
   const { user, isAdmin, podeSupervisionarEngenharia } = useAuth()
   const isEngenheiro = user?.role === 'Engenheiro'
   const [activeTab, setActiveTab] = useState<'acoes' | 'dossie' | 'arquivos' | 'historico'>('acoes')
+
+  // Localização resolvida: nunca gera link com coordenadas 0,0; prefere link real do lead
+  const locFicha = homologacao
+    ? resolverLocalizacao({ ...dossie, ...homologacao } as DadosLocalizacaoBase)
+    : { latitude: null, longitude: null, link: null }
 
   // Estado para avanço de etapa com observação
   const [observacaoEtapa, setObservacaoEtapa] = useState('')
@@ -1066,25 +1073,17 @@ export function FichaTrabalhoEngenheiroModal({
 
                       <p
                         className="text-xs text-slate-800 font-medium leading-relaxed"
-                        title={formatarEnderecoCompleto({
-                          ...dossie,
-                          ...homologacao,
-                        })}
+                        title={formatarEnderecoCompleto(locFicha)}
                       >
                         <MapPin className="w-3.5 h-3.5 text-[#0B7A5B] inline mr-1 shrink-0" />
-                        {formatarEnderecoCompleto({
-                          ...dossie,
-                          ...homologacao,
-                        })}
+                        {formatarEnderecoCompleto(locFicha)}
                       </p>
 
-                      {(homologacao.latitude || dossie.latitude) &&
-                        (homologacao.longitude || dossie.longitude) && (
-                          <p className="text-[10px] text-slate-500 font-mono">
-                            Coord: {(homologacao.latitude || dossie.latitude)?.toFixed(5)},{' '}
-                            {(homologacao.longitude || dossie.longitude)?.toFixed(5)}
-                          </p>
-                        )}
+                      {locFicha.latitude !== null && (
+                        <p className="text-[10px] text-slate-500 font-mono">
+                          Coord: {locFicha.latitude.toFixed(5)}, {locFicha.longitude?.toFixed(5)}
+                        </p>
+                      )}
 
                       <div className="pt-1 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                         <div>

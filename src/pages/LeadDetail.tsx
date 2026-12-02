@@ -66,6 +66,7 @@ import {
   calcularFaturaMensalEstimada,
 } from '@/lib/solarUtils'
 import { extractProposalTracking } from '@/lib/proposalTracking'
+import { resolverLocalizacao } from '@/utils/formatadorLocalizacao'
 import { calcularMargemReal } from '@/utils/marginUtils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -1304,37 +1305,35 @@ export default function LeadDetail() {
                         : 'Endereço não cadastrado'}
                       {lead.cep ? ` • CEP: ${lead.cep}` : ''}
                     </p>
-                    {(lead.localizacao_maps_url ||
-                      lead.localizacao_link ||
-                      (lead.latitude && lead.longitude)) && (
-                      <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                        <Badge
-                          variant="outline"
-                          className="text-[11px] font-semibold bg-emerald-50 text-emerald-800 border-emerald-200 gap-1 py-0.5 px-2"
-                        >
-                          <MapPin className="w-3 h-3 text-emerald-600" />
-                          <span>Localização Georreferenciada</span>
-                        </Badge>
-                        <a
-                          href={
-                            lead.localizacao_maps_url ||
-                            lead.localizacao_link ||
-                            `https://www.google.com/maps?q=${lead.latitude},${lead.longitude}`
-                          }
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-bold text-[#0B7A5B] hover:text-[#095C44] hover:underline"
-                        >
-                          <span>Ver no Google Maps</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                        {lead.latitude !== undefined && lead.latitude !== null && (
-                          <span className="text-[11px] text-slate-400 font-mono">
-                            ({lead.latitude}, {lead.longitude})
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    {(() => {
+                      const locLead = resolverLocalizacao(lead)
+                      if (!locLead.link) return null
+                      return (
+                        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                          <Badge
+                            variant="outline"
+                            className="text-[11px] font-semibold bg-emerald-50 text-emerald-800 border-emerald-200 gap-1 py-0.5 px-2"
+                          >
+                            <MapPin className="w-3 h-3 text-emerald-600" />
+                            <span>Localização Georreferenciada</span>
+                          </Badge>
+                          <a
+                            href={locLead.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-[#0B7A5B] hover:text-[#095C44] hover:underline"
+                          >
+                            <span>Ver no Google Maps</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                          {locLead.latitude !== null && (
+                            <span className="text-[11px] text-slate-400 font-mono">
+                              ({locLead.latitude}, {locLead.longitude})
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })()}
                   </div>
                 </div>
               </div>

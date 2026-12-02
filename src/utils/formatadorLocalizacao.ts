@@ -1,6 +1,7 @@
 /**
  * Utilitários para formatação e exibição de localização no CRM ECO
  */
+import { extractCoordinatesFromMapsUrl } from '@/utils/locationUtils'
 
 export interface DadosLocalizacaoBase {
   endereco_instalacao?: string | null
@@ -129,38 +130,99 @@ export function formatarCidadeUf(dados?: DadosLocalizacaoBase | null): string {
 }
 
 /**
- * Retorna URL do Google Maps a partir das coordenadas ou link salvo
+ * Coordenadas 0,0 (latitude === 0 && longitude === 0) são tratadas como
+ * "não informadas" em todo o CRM: costumam vir de cadastros incompletos e
+ * geravam links de Google Maps apontando para o meio do oceano Atlântico.
  */
-export function obterLinkMaps(dados?: DadosLocalizacaoBase | null): string | null {
-  if (!dados || typeof dados !== 'object') return null
+export function saoCoordenadasZeradas(
+  lat?: number | string | null,
+  lng?: number | string | null,
+): boolean {
+  if (lat === undefined || lat === null || lng === undefined || lng === null) return false
+  const latN = typeof lat === 'number' ? lat : parseFloat(String(lat))
+  const lngN = typeof lng === 'number' ? lng : parseFloat(String(lng))
+  if (isNaN(latN) || isNaN(lngN)) return false
+  return latN === 0 && lngN === 0
+}
 
-  const mapsUrl = sanitizarTexto(dados.localizacao_maps_url)
-  if (mapsUrl && /^https?:\/\//i.test(mapsUrl)) {
-    return mapsUrl
+/**
+ * Detecta um link de Maps gerado com coordenadas 0,0 (link quebrado, meio do oceano).
+ */
+export function linkMapsZerado(url?: string | null): boolean {
+  if (!url) return false
+  return (
+    /maps[\s\S]*[?&]q=0(?:[.,]0+)?\s*,\s*0(?:[.,]0+)?/i.test(url) ||
+    /maps[\s\S]*@0(?:[.,]0+)?\s*,\s*0(?:[.,]0+)?/i.test(url)
+  )
+}
+
+/**
+ * Resolve a localização de um lead/dossiê/homologação de forma canônica:
+ * - Coordenadas 0,0 são ignoradas (tratadas como não informadas);
+ * - Links de Maps gerados com 0,0 são descartados em favor do link real;
+ * - Quando só existe link de Maps válido, as coordenadas são extraídas dele
+ *   (padrões @lat,lng e q=lat,lng) para preencher latitude/longitude.
+ */
+export function resolverLocalizacao(dados?: DadosLocalizacaoBase | null): {
+  link: string | null
+  latitude: number | null
+  longitude: number | null
+} {
+  if (!dados || typeof dados !== 'object') {
+    return { link: null, latitude: null, longitude: null }
   }
 
-  const locLink = sanitizarTexto(dados.localizacao_link)
-  if (locLink && /^https?:\/\//i.test(locLink)) {
-    return locLink
+  // Coordenadas salvas no lead (0,0 e inválidas são descartadas)
+  const coordsDoLead = (() => {
+    const lat =
+      typeof dados.latitude === 'number' ? dados.latitude : parseFloat(String(dados.latitude ?? ''))
+    const lng =
+      typeof dados.longitude === 'number'
+        ? dados.longitude
+        : parseFloat(String(dados.longitude ?? ''))
+    if (isNaN(lat) || isNaN(lng)) return null
+    if (saoCoordenadasZeradas(lat, lng)) return null
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null
+    return { latitude: lat, longitude: lng }
+  })()
+
+  // Links candidatos: válidos (http) e que não sejam o link quebrado de 0,0
+  const candidatos = [
+    sanitizarTexto(dados.localizacao_maps_url),
+    sanitizarTexto(dados.localizacao_link),
+  ].filter((u) => u && /^https?:\/\//i.test(u) && !linkMapsZerado(u))
+
+  // Quando só há link, extrai as coordenadas dele (se possível)
+  const coordsDoLink = (() => {
+    for (const u of candidatos) {
+      const c = extractCoordinatesFromMapsUrl(u)
+      if (c && !saoCoordenadasZeradas(c.latitude, c.longitude)) return c
+    }
+    return null
+  })()
+
+  const coords = coordsDoLead || coordsDoLink
+
+  let link: string | null = candidatos[0] || null
+  if (!link && coords) {
+    link = `https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`
   }
-
-  const latRaw = dados.latitude
-  const lngRaw = dados.longitude
-
-  if (latRaw !== undefined && latRaw !== null && lngRaw !== undefined && lngRaw !== null) {
-    const lat = typeof latRaw === 'number' ? latRaw : parseFloat(String(latRaw))
-    const lng = typeof lngRaw === 'number' ? lngRaw : parseFloat(String(lngRaw))
-
-    if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-      return `https://www.google.com/maps?q=${lat},${lng}`
+  if (!link) {
+    // Fallback: se tiver endereço completo com cidade, gerar busca no Maps
+    const end = formatarEnderecoCompleto(dados)
+    if (end && end !== 'Localização não informada') {
+      link = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(end)}`
     }
   }
 
-  // Fallback: se tiver endereço completo com cidade, gerar busca no Maps
-  const end = formatarEnderecoCompleto(dados)
-  if (end && end !== 'Localização não informada') {
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(end)}`
-  }
+  return { link, latitude: coords?.latitude ?? null, longitude: coords?.longitude ?? null }
+}
 
-  return null
+/**
+ * Retorna URL do Google Maps a partir das coordenadas ou link salvo.
+ * Nunca devolve link apontando para coordenadas 0,0: quando as coordenadas
+ * estão zeradas mas existe um link real de Maps, ele é usado no lugar.
+ */
+export function obterLinkMaps(dados?: DadosLocalizacaoBase | null): string | null {
+  return resolverLocalizacao(dados).link
 }

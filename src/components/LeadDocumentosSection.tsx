@@ -41,6 +41,7 @@ import {
   LeadDocumentosService,
 } from '@/services/leadDocumentos'
 import { extrairComponentesKit } from '@/lib/quickKitUtils'
+import { resolverLocalizacao } from '@/utils/formatadorLocalizacao'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
@@ -424,6 +425,8 @@ export function LeadDocumentosSection({
     // para que qualquer edição recente na negociação seja refletida no formulário de reenvio
     if (ultimoDossie) {
       const enderecoAtualizado = lead.endereco || ultimoDossie.endereco_instalacao || ''
+      // Localização canônica: 0,0 = não informado; coords podem vir do link de Maps
+      const locResolvida = resolverLocalizacao(lead)
 
       return {
         cliente_nome: lead.nome || ultimoDossie.cliente_nome,
@@ -433,15 +436,9 @@ export function LeadDocumentosSection({
         cliente_estado: lead.estado || ultimoDossie.cliente_estado || '',
         cliente_bairro: lead.bairro || ultimoDossie.cliente_bairro || '',
         cliente_cep: lead.cep || ultimoDossie.cliente_cep || '',
-        latitude:
-          lead.latitude !== undefined && lead.latitude !== null
-            ? lead.latitude
-            : ultimoDossie.latitude,
-        longitude:
-          lead.longitude !== undefined && lead.longitude !== null
-            ? lead.longitude
-            : ultimoDossie.longitude,
-        localizacao_maps_url: lead.localizacao_maps_url || ultimoDossie.localizacao_maps_url || '',
+        latitude: locResolvida.latitude ?? ultimoDossie.latitude ?? undefined,
+        longitude: locResolvida.longitude ?? ultimoDossie.longitude ?? undefined,
+        localizacao_maps_url: locResolvida.link || ultimoDossie.localizacao_maps_url || '',
         localizacao_link: lead.localizacao_link || ultimoDossie.localizacao_link || '',
         endereco_instalacao:
           enderecoAtualizado || ultimoDossie.endereco_instalacao || lead.cidade || '',
@@ -504,6 +501,7 @@ export function LeadDocumentosSection({
 
     // Caso novo (sem dossiê anterior salvo)
     const enderecoInicial = lead.endereco || ''
+    const locResolvidaNovo = resolverLocalizacao(lead)
 
     return {
       cliente_nome: lead.nome,
@@ -513,9 +511,9 @@ export function LeadDocumentosSection({
       cliente_estado: lead.estado || '',
       cliente_bairro: lead.bairro || '',
       cliente_cep: lead.cep || '',
-      latitude: lead.latitude ?? undefined,
-      longitude: lead.longitude ?? undefined,
-      localizacao_maps_url: lead.localizacao_maps_url || '',
+      latitude: locResolvidaNovo.latitude ?? undefined,
+      longitude: locResolvidaNovo.longitude ?? undefined,
+      localizacao_maps_url: locResolvidaNovo.link || '',
       localizacao_link: lead.localizacao_link || '',
       endereco_instalacao: enderecoInicial || lead.cidade || '',
       unidade_consumidora: '',
@@ -1206,32 +1204,36 @@ export function LeadDocumentosSection({
                   />
                 </div>
 
-                {(dossieForm.latitude !== undefined ||
-                  dossieForm.longitude !== undefined ||
-                  dossieForm.localizacao_maps_url ||
-                  dossieForm.localizacao_link) && (
-                  <div className="sm:col-span-2 p-2 rounded-md bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-900 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span className="truncate">
-                        <strong>Coordenadas GPS disponíveis:</strong>{' '}
-                        {dossieForm.latitude !== undefined && dossieForm.longitude !== undefined
-                          ? `${dossieForm.latitude.toFixed(5)}, ${dossieForm.longitude.toFixed(5)}`
-                          : 'Link de mapa salvo'}
-                      </span>
+                {(() => {
+                  const locModal = resolverLocalizacao(dossieForm as DadosLocalizacaoBase)
+                  const temLoc =
+                    (locModal.latitude !== null && locModal.longitude !== null) ||
+                    Boolean(dossieForm.localizacao_link)
+                  if (!temLoc) return null
+                  return (
+                    <div className="sm:col-span-2 p-2 rounded-md bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-900 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="truncate">
+                          <strong>Coordenadas GPS disponíveis:</strong>{' '}
+                          {locModal.latitude !== null && locModal.longitude !== null
+                            ? `${locModal.latitude.toFixed(5)}, ${locModal.longitude.toFixed(5)}`
+                            : 'Link de mapa salvo'}
+                        </span>
+                      </div>
+                      {locModal.link && (
+                        <a
+                          href={locModal.link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-emerald-700 hover:underline font-bold text-[10px] shrink-0"
+                        >
+                          Abrir Maps ↗
+                        </a>
+                      )}
                     </div>
-                    {(dossieForm.localizacao_maps_url || dossieForm.localizacao_link) && (
-                      <a
-                        href={dossieForm.localizacao_maps_url || dossieForm.localizacao_link}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-emerald-700 hover:underline font-bold text-[10px] shrink-0"
-                      >
-                        Abrir Maps ↗
-                      </a>
-                    )}
-                  </div>
-                )}
+                  )
+                })()}
 
                 <div className="space-y-1">
                   <Label className="text-[11px] font-semibold text-slate-600 flex items-center justify-between">

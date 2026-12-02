@@ -15,6 +15,7 @@ import {
   AlertCircle,
   Loader2,
   ExternalLink,
+  AlertTriangle,
 } from 'lucide-react'
 import { LeadsService } from '@/services/leads'
 import { useAuth } from '@/context/AuthContext'
@@ -28,6 +29,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { toast } from '@/hooks/use-toast'
 import { ESTADOS_BRASILEIROS, obterEnderecoPorEstado } from '@/hooks/useEnderecoAutocomplete'
+import { resolverLocalizacao } from '@/utils/formatadorLocalizacao'
 
 const ORIGENS: LeadOrigem[] = ['Indicação', 'Site', 'Redes Sociais', 'Evento', 'Parceria', 'Outros']
 
@@ -101,9 +103,22 @@ export default function LeadForm() {
           setCidade(lead.cidade || '')
           setEstado(lead.estado || 'RO')
           setLocalizacaoLink(lead.localizacao_link || lead.localizacao_maps_url || '')
-          setLatitude(lead.latitude !== undefined && lead.latitude !== null ? lead.latitude : '')
+          // 0,0 é tratado como "não informado"; se só houver link de Maps, extrai as coords dele
+          const coordsZeradas =
+            lead.latitude !== undefined &&
+            lead.latitude !== null &&
+            Number(lead.latitude) === 0 &&
+            Number(lead.longitude) === 0
+          const locResolvida = resolverLocalizacao(lead)
+          setLatitude(
+            !coordsZeradas && lead.latitude !== undefined && lead.latitude !== null
+              ? lead.latitude
+              : (locResolvida.latitude ?? ''),
+          )
           setLongitude(
-            lead.longitude !== undefined && lead.longitude !== null ? lead.longitude : '',
+            !coordsZeradas && lead.longitude !== undefined && lead.longitude !== null
+              ? lead.longitude
+              : (locResolvida.longitude ?? ''),
           )
           setStatus(lead.status)
           setMotivoPerda(lead.motivo_perda || '')
@@ -228,6 +243,16 @@ export default function LeadForm() {
     try {
       setSubmitting(true)
 
+      // Localização canônica: 0,0 = não informado; link real do Maps tem prioridade
+      const locResolvidaSubmit = resolverLocalizacao({
+        latitude: latitude !== '' && !isNaN(Number(latitude)) ? Number(latitude) : null,
+        longitude: longitude !== '' && !isNaN(Number(longitude)) ? Number(longitude) : null,
+        localizacao_link: localizacaoLink.trim() || null,
+        localizacao_maps_url: null,
+      })
+      const latFinal = locResolvidaSubmit.latitude
+      const lngFinal = locResolvidaSubmit.longitude
+
       const payload: Record<string, unknown> = {
         nome: cleanNome,
         email: cleanEmail,
@@ -244,14 +269,12 @@ export default function LeadForm() {
         cidade: cidade.trim(),
         estado: cleanEstado || 'RO',
         localizacao_link: localizacaoLink.trim(),
-        latitude: latitude !== '' && !isNaN(Number(latitude)) ? Number(latitude) : null,
-        longitude: longitude !== '' && !isNaN(Number(longitude)) ? Number(longitude) : null,
+        latitude: latFinal,
+        longitude: lngFinal,
+        // URL canônica só quando há coordenadas reais (nunca 0,0); sem coords, o link digitado
         localizacao_maps_url:
-          latitude !== '' &&
-          longitude !== '' &&
-          !isNaN(Number(latitude)) &&
-          !isNaN(Number(longitude))
-            ? `https://www.google.com/maps?q=${Number(latitude)},${Number(longitude)}`
+          latFinal !== null && lngFinal !== null
+            ? `https://www.google.com/maps?q=${latFinal},${lngFinal}`
             : localizacaoLink.trim(),
         status: status || 'Novo',
         sla_dias: Math.max(1, Number(slaDias) || 7),
@@ -659,6 +682,21 @@ export default function LeadForm() {
               </div>
             </div>
 
+            {/* Aviso: cidade/UF vazias impedem a localização correta na engenharia */}
+            {isEditing && (!cidade.trim() || !estado.trim()) && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                <p className="text-xs font-semibold leading-relaxed">
+                  Cidade {(!cidade.trim() && 'ou UF ') || 'ou UF '}
+                  não informada(s). Sem cidade/UF, o local de instalação aparece em branco para a
+                  engenharia e o link do Maps pode não abrir no local correto.
+                </p>
+              </div>
+            )}
+
             {/* Sub-bloco: Localização Georreferenciada do Cliente / Instalação */}
             <div className="pt-3 border-t border-slate-100 space-y-3">
               <div className="flex items-center justify-between">
@@ -717,10 +755,14 @@ export default function LeadForm() {
                 </div>
 
                 <div className="flex items-end">
-                  {(localizacaoLink || (latitude && longitude)) && (
+                  {(localizacaoLink ||
+                    (latitude &&
+                      longitude &&
+                      !(Number(latitude) === 0 && Number(longitude) === 0))) && (
                     <a
                       href={
-                        localizacaoLink || `https://www.google.com/maps?q=${latitude},${longitude}`
+                        localizacaoLink ||
+                        `https://www.google.com/maps?q=${Number(latitude)},${Number(longitude)}`
                       }
                       target="_blank"
                       rel="noopener noreferrer"
