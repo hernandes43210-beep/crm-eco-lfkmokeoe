@@ -26,6 +26,7 @@ import {
 import { useConfiguracoesApp } from '@/context/ConfiguracoesContext'
 import { toPortugueseErrorMessage } from '@/lib/errors'
 import { OPCOES_MODELO_PROPOSTA } from '@/lib/proposalModelos'
+import { MiniaturaModeloProposta } from '@/components/configuracoes/MiniaturaModeloProposta'
 import { cn } from '@/lib/utils'
 
 export default function ConfiguracoesPage() {
@@ -211,27 +212,31 @@ export default function ConfiguracoesPage() {
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {OPCOES_MODELO_PROPOSTA.map((op) => (
                   <button
+                    aria-pressed={modeloProposta === op.valor}
                     key={op.valor}
                     type="button"
                     onClick={() => setModeloProposta(op.valor)}
                     className={cn(
-                      'rounded-lg border p-3 text-left transition-all',
+                      'flex items-start gap-3 rounded-lg border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/40',
                       modeloProposta === op.valor
                         ? 'border-slate-900 bg-white shadow-sm ring-2 ring-slate-900/20'
-                        : 'border-slate-200 bg-white/60 hover:border-slate-300',
+                        : 'border-slate-200 bg-white/60 hover:border-slate-300 hover:bg-white',
                     )}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-900">{op.titulo}</span>
-                      {modeloProposta === op.valor && (
-                        <Badge className="bg-emerald-100 text-[10px] font-bold text-emerald-800 border-emerald-300">
-                          Padrão
-                        </Badge>
-                      )}
+                    <MiniaturaModeloProposta modelo={op.valor} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900">{op.titulo}</span>
+                        {modeloProposta === op.valor && (
+                          <Badge className="bg-emerald-100 text-[10px] font-bold text-emerald-800 border-emerald-300">
+                            Padrão
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                        {op.descricao}
+                      </p>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                      {op.descricao}
-                    </p>
                   </button>
                 ))}
               </div>
