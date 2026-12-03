@@ -52,7 +52,7 @@ import { EnviarInstaladorModal } from '@/components/EnviarInstaladorModal'
 import { LeadHomologacaoSection } from '@/components/LeadHomologacaoSection'
 import { HomologacaoService } from '@/services/homologacao'
 import type { HomologacaoLead } from '@/types/crm'
-import { openProposalPDFPrint } from '@/lib/proposalPdf'
+import { abrirPropostaPDFSegundoModelo } from '@/lib/proposalModelos'
 import useRealtime from '@/hooks/use-realtime'
 import { useAuth } from '@/context/AuthContext'
 import { toPortugueseErrorMessage } from '@/lib/errors'
@@ -946,59 +946,67 @@ export default function LeadDetail() {
   }
 
   const handleDownloadPDF = (prop: Proposta) => {
-    openProposalPDFPrint({
-      id: prop.id,
-      token_publico: prop.token_publico,
-      status: prop.status,
-      kit_nome: prop.kit_nome,
-      kit_potencia_kw: prop.kit_potencia_kw,
-      kit_fabricante: prop.kit_fabricante,
-      custo: prop.custo,
-      margem: prop.margem,
-      preco_venda: prop.preco_venda,
-      desconto_percentual: prop.desconto_percentual,
-      valor_desconto: prop.valor_desconto,
-      valor_bruto: prop.valor_bruto,
-      validade_dias: prop.validade_dias,
-      data_validade: prop.data_validade,
-      condicoes_pagamento: prop.condicoes_pagamento,
-      observacoes: prop.observacoes,
-      data_aceite: prop.data_aceite,
-      aceito_por_nome: prop.aceito_por_nome,
-      created: prop.created,
-      kit_descricao: (prop as any)?.kit_descricao || prop.expand?.kit?.descricao,
-      kit_string_box:
-        (prop as any)?.kit_string_box || (prop.expand?.kit as any)?.string_box || undefined,
-      kit_marca_painel:
-        (prop as any)?.kit_marca_painel || (prop.expand?.kit as any)?.marca_painel || undefined,
-      kit_marca_inversor:
-        (prop as any)?.kit_marca_inversor || (prop.expand?.kit as any)?.marca_inversor || undefined,
-      kit_potencia_painel_w:
-        (prop as any)?.kit_potencia_painel_w ||
-        (prop.expand?.kit as any)?.potencia_painel_w ||
-        undefined,
-      kit_potencia_inversor_kw:
-        (prop as any)?.kit_potencia_inversor_kw ||
-        (prop.expand?.kit as any)?.potencia_inversor_kw ||
-        undefined,
-      kit_tipo_estrutura:
-        (prop as any)?.kit_tipo_estrutura || (prop.expand?.kit as any)?.tipo_estrutura || undefined,
-      kit_baterias: (prop as any)?.kit_baterias || bateriasDeKitExpand(prop),
-      cliente: {
-        nome: lead.nome,
-        email: lead.email,
-        telefone: lead.telefone,
-        cidade: lead.cidade,
-        estado: lead.estado,
-        endereco: lead.endereco,
-        consumo_mensal_kwh: lead.consumo_mensal_kwh,
+    abrirPropostaPDFSegundoModelo(
+      {
+        id: prop.id,
+        token_publico: prop.token_publico,
+        status: prop.status,
+        kit_nome: prop.kit_nome,
+        kit_potencia_kw: prop.kit_potencia_kw,
+        kit_fabricante: prop.kit_fabricante,
+        custo: prop.custo,
+        margem: prop.margem,
+        preco_venda: prop.preco_venda,
+        desconto_percentual: prop.desconto_percentual,
+        valor_desconto: prop.valor_desconto,
+        valor_bruto: prop.valor_bruto,
+        validade_dias: prop.validade_dias,
+        data_validade: prop.data_validade,
+        condicoes_pagamento: prop.condicoes_pagamento,
+        observacoes: prop.observacoes,
+        data_aceite: prop.data_aceite,
+        aceito_por_nome: prop.aceito_por_nome,
+        created: prop.created,
+        kit_descricao: (prop as any)?.kit_descricao || prop.expand?.kit?.descricao,
+        kit_string_box:
+          (prop as any)?.kit_string_box || (prop.expand?.kit as any)?.string_box || undefined,
+        kit_marca_painel:
+          (prop as any)?.kit_marca_painel || (prop.expand?.kit as any)?.marca_painel || undefined,
+        kit_marca_inversor:
+          (prop as any)?.kit_marca_inversor ||
+          (prop.expand?.kit as any)?.marca_inversor ||
+          undefined,
+        kit_potencia_painel_w:
+          (prop as any)?.kit_potencia_painel_w ||
+          (prop.expand?.kit as any)?.potencia_painel_w ||
+          undefined,
+        kit_potencia_inversor_kw:
+          (prop as any)?.kit_potencia_inversor_kw ||
+          (prop.expand?.kit as any)?.potencia_inversor_kw ||
+          undefined,
+        kit_tipo_estrutura:
+          (prop as any)?.kit_tipo_estrutura ||
+          (prop.expand?.kit as any)?.tipo_estrutura ||
+          undefined,
+        kit_baterias: (prop as any)?.kit_baterias || bateriasDeKitExpand(prop),
+        cliente: {
+          nome: lead.nome,
+          email: lead.email,
+          telefone: lead.telefone,
+          cidade: lead.cidade,
+          estado: lead.estado,
+          endereco: lead.endereco,
+          consumo_mensal_kwh: lead.consumo_mensal_kwh,
+        },
+        vendedor: {
+          name: lead.expand?.proprietario?.name || user?.name,
+          email: lead.expand?.proprietario?.email || user?.email,
+        },
+        fotos_selecionadas: prop.fotos_selecionadas,
       },
-      vendedor: {
-        name: lead.expand?.proprietario?.name || user?.name,
-        email: lead.expand?.proprietario?.email || user?.email,
-      },
-      fotos_selecionadas: prop.fotos_selecionadas,
-    })
+      modeloPropostaPadrao,
+      { linkPublico: ProposalsService.getPublicUrl(prop.token_publico) },
+    )
   }
 
   return (

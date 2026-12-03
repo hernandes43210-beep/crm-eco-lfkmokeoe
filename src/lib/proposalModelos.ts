@@ -59,14 +59,33 @@ export function abrirPropostaPDFSegundoModelo(
   data: ProposalPDFData,
   modelo: ModeloProposta,
   opts?: { urlBase?: string; linkPublico?: string },
-): boolean {
+): Promise<void> {
   if (modelo === 'enxuta') {
     const html = generateProposalEnxutaHTML(data, opts)
     const jan = window.open('', '_blank')
-    if (!jan) return false
+    if (!jan) {
+      alert(
+        'Não foi possível abrir a janela de impressão. Libere os pop-ups do navegador e tente novamente.',
+      )
+      return Promise.resolve()
+    }
+    jan.document.open()
     jan.document.write(html)
     jan.document.close()
-    return true
+    const disparar = () => {
+      try {
+        jan.focus()
+        jan.print()
+      } catch {
+        /* usuário pode imprimir manualmente */
+      }
+    }
+    if (jan.document.readyState === 'complete') {
+      setTimeout(disparar, 400)
+    } else {
+      jan.onload = () => setTimeout(disparar, 400)
+    }
+    return Promise.resolve()
   }
   return openProposalPDFPrint(data, opts)
 }

@@ -17,7 +17,8 @@ import { ProposalsService } from '@/services/proposals'
 import type { PublicProposta } from '@/types/crm'
 import { formatBRL, formatDateBR, formatDateTimeBR } from '@/lib/solarUtils'
 import { CONTATO_ECOSOLAR } from '@/constants/empresa'
-import { openProposalPDFPrint } from '@/lib/proposalPdf'
+import { abrirPropostaPDFSegundoModelo } from '@/lib/proposalModelos'
+import type { ModeloProposta } from '@/services/configuracoes'
 import { parseKitDetailedItems } from '@/lib/kitItemsParser'
 import { PropostaStoryViewer } from '@/components/PropostaStoryViewer'
 import { PROPOSTA_V2_CSS, FONTS_PROPOSTA_LINK } from '@/lib/proposalPdfCss'
@@ -51,6 +52,10 @@ export default function PropostaPublica() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   // Formato ativo na visualização (inicializa a partir da query param ?formato= se presente, ou da proposta)
   const [visualizacaoFormato, setVisualizacaoFormato] = useState<'story' | 'classica' | null>(null)
+  // Modelo a usar no PDF baixado dentro da visualização pública (query param ?formato= ou o salvo na proposta)
+  const formatoPublico: ModeloProposta =
+    (searchParams.get('formato') as ModeloProposta | null) ||
+    ((proposta?.formato as ModeloProposta) ?? 'classica')
 
   // Acceptance state
   const [nomeConfirmacao, setNomeConfirmacao] = useState('')
@@ -221,57 +226,60 @@ export default function PropostaPublica() {
         return undefined
       }
     })()
-    openProposalPDFPrint({
-      id: proposta.id,
-      token_publico: proposta.token_publico,
-      status: proposta.status,
-      kit_nome: proposta.kit_nome,
-      kit_potencia_kw: proposta.kit_potencia_kw,
-      kit_fabricante: proposta.kit_fabricante,
-      custo: proposta.custo,
-      margem: proposta.margem,
-      preco_venda: proposta.preco_venda,
-      desconto_percentual: proposta.desconto_percentual,
-      valor_desconto: proposta.valor_desconto,
-      valor_bruto: proposta.valor_bruto,
-      validade_dias: proposta.validade_dias,
-      data_validade: proposta.data_validade,
-      condicoes_pagamento: proposta.condicoes_pagamento,
-      observacoes: proposta.observacoes,
-      data_aceite: proposta.data_aceite,
-      aceito_por_nome: proposta.aceito_por_nome,
-      created: proposta.created,
-      kit_descricao: (proposta as any)?.kit_descricao || proposta.kit?.descricao,
-      kit_string_box: (proposta as any)?.kit_string_box || proposta.kit?.string_box || undefined,
-      kit_marca_painel:
-        (proposta as any)?.kit_marca_painel || proposta.kit?.marca_painel || undefined,
-      kit_marca_inversor:
-        (proposta as any)?.kit_marca_inversor || proposta.kit?.marca_inversor || undefined,
-      kit_potencia_painel_w:
-        (proposta as any)?.kit_potencia_painel_w || proposta.kit?.potencia_painel_w || undefined,
-      kit_potencia_inversor_kw:
-        (proposta as any)?.kit_potencia_inversor_kw ||
-        proposta.kit?.potencia_inversor_kw ||
-        undefined,
-      kit_tipo_estrutura:
-        (proposta as any)?.kit_tipo_estrutura || proposta.kit?.tipo_estrutura || undefined,
-      kit_baterias: (proposta as any)?.kit_baterias || bateriasFallback,
-      cliente: {
-        nome: proposta.lead?.nome || 'Cliente',
-        email: proposta.lead?.email,
-        telefone: proposta.lead?.telefone,
-        cidade: proposta.lead?.cidade,
-        estado: proposta.lead?.estado,
-        endereco: proposta.lead?.endereco,
-        consumo_mensal_kwh: proposta.lead?.consumo_mensal_kwh,
+    abrirPropostaPDFSegundoModelo(
+      {
+        id: proposta.id,
+        token_publico: proposta.token_publico,
+        status: proposta.status,
+        kit_nome: proposta.kit_nome,
+        kit_potencia_kw: proposta.kit_potencia_kw,
+        kit_fabricante: proposta.kit_fabricante,
+        custo: proposta.custo,
+        margem: proposta.margem,
+        preco_venda: proposta.preco_venda,
+        desconto_percentual: proposta.desconto_percentual,
+        valor_desconto: proposta.valor_desconto,
+        valor_bruto: proposta.valor_bruto,
+        validade_dias: proposta.validade_dias,
+        data_validade: proposta.data_validade,
+        condicoes_pagamento: proposta.condicoes_pagamento,
+        observacoes: proposta.observacoes,
+        data_aceite: proposta.data_aceite,
+        aceito_por_nome: proposta.aceito_por_nome,
+        created: proposta.created,
+        kit_descricao: (proposta as any)?.kit_descricao || proposta.kit?.descricao,
+        kit_string_box: (proposta as any)?.kit_string_box || proposta.kit?.string_box || undefined,
+        kit_marca_painel:
+          (proposta as any)?.kit_marca_painel || proposta.kit?.marca_painel || undefined,
+        kit_marca_inversor:
+          (proposta as any)?.kit_marca_inversor || proposta.kit?.marca_inversor || undefined,
+        kit_potencia_painel_w:
+          (proposta as any)?.kit_potencia_painel_w || proposta.kit?.potencia_painel_w || undefined,
+        kit_potencia_inversor_kw:
+          (proposta as any)?.kit_potencia_inversor_kw ||
+          proposta.kit?.potencia_inversor_kw ||
+          undefined,
+        kit_tipo_estrutura:
+          (proposta as any)?.kit_tipo_estrutura || proposta.kit?.tipo_estrutura || undefined,
+        kit_baterias: (proposta as any)?.kit_baterias || bateriasFallback,
+        cliente: {
+          nome: proposta.lead?.nome || 'Cliente',
+          email: proposta.lead?.email,
+          telefone: proposta.lead?.telefone,
+          cidade: proposta.lead?.cidade,
+          estado: proposta.lead?.estado,
+          endereco: proposta.lead?.endereco,
+          consumo_mensal_kwh: proposta.lead?.consumo_mensal_kwh,
+        },
+        vendedor: {
+          name: proposta.vendedor?.name || 'Equipe Ecosolar Energy',
+          email: proposta.vendedor?.email,
+        },
+        fotos_obra: proposta.fotos_obra,
+        fotos_selecionadas: proposta.fotos_selecionadas,
       },
-      vendedor: {
-        name: proposta.vendedor?.name || 'Equipe Ecosolar Energy',
-        email: proposta.vendedor?.email,
-      },
-      fotos_obra: proposta.fotos_obra,
-      fotos_selecionadas: proposta.fotos_selecionadas,
-    })
+      formatoPublico,
+    )
   }
 
   if (loading) {

@@ -25,6 +25,7 @@ import {
 } from '@/services/configuracoes'
 import { useConfiguracoesApp } from '@/context/ConfiguracoesContext'
 import { toPortugueseErrorMessage } from '@/lib/errors'
+import { OPCOES_MODELO_PROPOSTA } from '@/lib/proposalModelos'
 import { cn } from '@/lib/utils'
 
 export default function ConfiguracoesPage() {
@@ -207,23 +208,8 @@ export default function ConfiguracoesPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {(
-                  [
-                    {
-                      valor: 'classica' as ModeloProposta,
-                      titulo: 'Documento Clássico (estilo PDF)',
-                      descricao:
-                        'Documento rolável com capa, tabelas de itens, gráficos e bloco de aceite.',
-                    },
-                    {
-                      valor: 'story' as ModeloProposta,
-                      titulo: 'Apresentação Story (Instagram)',
-                      descricao:
-                        'Sequência de telas interativas com carrossel de equipamentos e CTA de assinatura.',
-                    },
-                  ] as const
-                ).map((op) => (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {OPCOES_MODELO_PROPOSTA.map((op) => (
                   <button
                     key={op.valor}
                     type="button"

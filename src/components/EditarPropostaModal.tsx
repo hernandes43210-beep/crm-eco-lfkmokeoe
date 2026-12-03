@@ -44,6 +44,7 @@ import type {
   KitStringBox,
   PropostaFotoSelecionada,
 } from '@/types/crm'
+import type { ModeloProposta } from '@/services/configuracoes'
 import { ProposalPhotoSelector } from '@/components/ProposalPhotoSelector'
 import { calcularMargemReal } from '@/utils/marginUtils'
 import {
@@ -129,7 +130,7 @@ export function EditarPropostaModal({
   const [valorBruto, setValorBruto] = useState<number | string>('')
   const [descontoPercentualStr, setDescontoPercentualStr] = useState<string>('')
   const [precoVenda, setPrecoVenda] = useState<number | string>('')
-  const [formato, setFormato] = useState<'story' | 'classica'>('story')
+  const [formato, setFormato] = useState<ModeloProposta>('story')
   const [validadeDias, setValidadeDias] = useState<number>(15)
   const [status, setStatus] = useState<PropostaStatus>('Enviada')
   const [condicoesPagamento, setCondicoesPagamento] = useState('')

@@ -593,7 +593,7 @@ export interface SiteFormLogItem {
 }
 
 export type PropostaStatus = 'Rascunho' | 'Enviada' | 'Aceita' | 'Recusada'
-export type PropostaFormato = 'story' | 'classica'
+export type PropostaFormato = 'story' | 'classica' | 'enxuta'
 
 /** Uma linha de bateria gravada no snapshot kit_baterias da proposta (igual ao kit gerado). */
 export interface BateriasPropostaLinha {

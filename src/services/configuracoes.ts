@@ -8,7 +8,7 @@ const getErrorMessage = (err: unknown, fallback: string) => {
   return msg && msg !== 'An unexpected error occurred.' ? msg : fallback
 }
 
-export type ModeloProposta = 'classica' | 'story'
+export type ModeloProposta = 'classica' | 'enxuta' | 'story'
 
 export interface ConfiguracoesApp {
   id: string
@@ -36,7 +36,10 @@ function normalizarConfig(registro: any): ConfiguracoesApp {
   return {
     id: registro.id,
     cor_primaria: (registro.cor_primaria || COR_PADRAO).toUpperCase().replace('#', ''),
-    modelo_proposta_padrao: registro.modelo_proposta_padrao === 'story' ? 'story' : 'classica',
+    modelo_proposta_padrao:
+      registro.modelo_proposta_padrao === 'story' || registro.modelo_proposta_padrao === 'enxuta'
+        ? registro.modelo_proposta_padrao
+        : 'classica',
     margem_padrao_kit:
       typeof registro.margem_padrao_kit === 'number' && !isNaN(registro.margem_padrao_kit)
         ? registro.margem_padrao_kit

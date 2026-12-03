@@ -25,7 +25,7 @@ export interface CreatePropostaPayload {
   condicoes_pagamento?: string
   observacoes?: string
   status: 'Rascunho' | 'Enviada' | 'Aceita' | 'Recusada'
-  formato?: 'story' | 'classica'
+  formato?: 'story' | 'classica' | 'enxuta'
   token_publico: string
   kit_marca_painel?: string
   kit_marca_inversor?: string
@@ -67,7 +67,7 @@ export const ProposalsService = {
   // (modelo_proposta_padrao); o leitor ainda permite trocar pelo botão interno.
   getPublicUrl(
     token: string,
-    options?: { preview?: boolean; formato?: 'story' | 'classica' },
+    options?: { preview?: boolean; formato?: 'story' | 'classica' | 'enxuta' },
   ): string {
     const baseUrl = `${window.location.origin}/proposta/${token}`
     const params: string[] = []
@@ -493,7 +493,7 @@ export const ProposalsService = {
   // Notificação pública de conclusão de visualização (chegada à última tela)
   async notifyProposalCompleteView(
     token: string,
-    formato: 'story' | 'classica' = 'story',
+    formato: 'story' | 'classica' | 'enxuta' = 'story',
   ): Promise<{ success: boolean; throttled?: boolean; ignored?: boolean }> {
     const rawToken = token.trim()
     const cleanToken = encodeURIComponent(rawToken)
