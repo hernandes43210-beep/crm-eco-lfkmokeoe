@@ -49,6 +49,20 @@ export interface GetPropostasParams {
   sort?: string
 }
 
+/** Valores aceitos pelo select `propostas.formato` (migration 0095). */
+const FORMATOS_VALIDOS = ['classica', 'enxuta', 'story'] as const
+
+/**
+ * Garante que o valor de `formato` enviado ao PocketBase esteja sempre entre
+ * as opções válidas do select — evita o erro validation_invalid_value quando
+ * um chamador repassa um valor antigo/desconhecido.
+ */
+export function normalizarFormatoProposta(valor: unknown): 'story' | 'classica' | 'enxuta' {
+  return FORMATOS_VALIDOS.includes(valor as (typeof FORMATOS_VALIDOS)[number])
+    ? (valor as 'story' | 'classica' | 'enxuta')
+    : 'classica'
+}
+
 function generateRandomToken(length = 32): string {
   const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   let result = ''
@@ -109,7 +123,12 @@ export const ProposalsService = {
   },
 
   async createProposta(data: CreatePropostaPayload) {
-    const created = await pb.collection('propostas').create<Proposta>(data, {
+    // Normaliza `formato` para uma opção válida do select (evita validation_invalid_value)
+    const payloadFormato = {
+      ...data,
+      formato: normalizarFormatoProposta(data.formato),
+    }
+    const created = await pb.collection('propostas').create<Proposta>(payloadFormato, {
       expand: 'lead,kit,criado_por',
     })
 
@@ -135,7 +154,11 @@ export const ProposalsService = {
     data: Partial<Proposta>,
     options?: { registrarHistoricoLead?: boolean; resumoAlteracao?: string },
   ) {
-    const updated = await pb.collection('propostas').update<Proposta>(id, data, {
+    const dadosNormalizados = { ...data }
+    if ('formato' in dadosNormalizados) {
+      dadosNormalizados.formato = normalizarFormatoProposta(dadosNormalizados.formato)
+    }
+    const updated = await pb.collection('propostas').update<Proposta>(id, dadosNormalizados, {
       expand: 'lead,kit,criado_por',
     })
 

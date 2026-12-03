@@ -86,6 +86,7 @@ import {
   type ModalidadeVenda,
 } from '@/components/proposta/fnoModalidade'
 import { PropostaFnoCampos } from '@/components/proposta/PropostaFnoCampos'
+import { OPCOES_MODELO_PROPOSTA, opcaoModeloProposta } from '@/lib/proposalModelos'
 
 interface EditarPropostaModalProps {
   open: boolean
@@ -248,7 +249,7 @@ export function EditarPropostaModal({
           : ''
       setDescontoPercentualStr(pDescPct)
       setPrecoVenda(proposta.preco_venda ?? '')
-      setFormato(proposta.formato || 'story')
+      setFormato(opcaoModeloProposta(proposta.formato || 'story').valor)
       setModalidadeVenda(parseModalidade(proposta.modalidade_venda))
       // Restaurar parâmetros da simulação gravada, se houver
       const simSalva = parseFnoSimulacao(proposta.fno_simulacao)
@@ -1283,58 +1284,32 @@ export function EditarPropostaModal({
                 <span>Formato de Apresentação da Proposta (Link do Cliente)</span>
               </Label>
               <Badge className="bg-amber-400 text-slate-950 font-black text-[10px] uppercase">
-                {formato === 'story' ? 'Story (Padrão)' : 'Clássico'}
+                {opcaoModeloProposta(formato).titulo}
               </Badge>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setFormato('story')}
-                className={`p-3 rounded-lg border text-left transition-all ${
-                  formato === 'story'
-                    ? 'bg-white border-[#0A192F] shadow-sm ring-2 ring-[#0A192F]/20'
-                    : 'bg-white/60 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-400" />
-                    Apresentação Story (Instagram)
-                  </span>
-                  <Badge
-                    variant="outline"
-                    className="text-[9px] bg-amber-50 text-amber-800 border-amber-300"
-                  >
-                    Recomendado
-                  </Badge>
-                </div>
-                <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                  Sequência interativa de 7 telas com carrossel de equipamentos (Módulos e
-                  Inversor), Mascote Ecosolar como guia, ROI e botão direto de assinatura.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFormato('classica')}
-                className={`p-3 rounded-lg border text-left transition-all ${
-                  formato === 'classica'
-                    ? 'bg-white border-[#0A192F] shadow-sm ring-2 ring-[#0A192F]/20'
-                    : 'bg-white/60 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-slate-400" />
-                    Proposta Clássica (Rolável)
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                  Página institucional longa com rolagem contínua, capa fotovoltaica, tabela de
-                  itens e gráficos completos.
-                </p>
-              </button>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {OPCOES_MODELO_PROPOSTA.map((op) => (
+                <button
+                  key={op.valor}
+                  type="button"
+                  onClick={() => setFormato(op.valor)}
+                  aria-pressed={formato === op.valor}
+                  className={`p-3 rounded-lg border text-left transition-all ${
+                    formato === op.valor
+                      ? 'bg-white border-[#0A192F] shadow-sm ring-2 ring-[#0A192F]/20'
+                      : 'bg-white/60 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-400" />
+                      {op.titulo}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">{op.descricao}</p>
+                </button>
+              ))}
             </div>
           </div>
 

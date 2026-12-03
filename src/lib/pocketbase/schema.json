@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T02:22:00.506Z",
+  "generatedAt": "2026-12-03T14:27:36.672Z",
   "collections": [
     {
       "name": "users",
@@ -1135,7 +1135,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["story", "classica"]
+          "selectValues": ["story", "classica", "enxuta"]
         },
         {
           "name": "visualizacao_concluida_em",
@@ -3172,7 +3172,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["classica", "story"]
+          "selectValues": ["classica", "story", "enxuta"]
         },
         {
           "name": "margem_padrao_kit",
