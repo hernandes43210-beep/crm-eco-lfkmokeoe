@@ -202,7 +202,13 @@ export function proposalDataDePublica(
         }
       : null)
   const inversoresLinhas = parseInversoresLinhas(kitJson.inversor ?? null)
-  const qtdInversores = Math.max(1, Number(kit?.qtd_inversores || p.kit_qtd_inversores || 1))
+  // Quantidade real de inversores = soma das linhas gravadas pelo montador (campo JSON `inversor`).
+  // O escalar legado kit.qtd_inversores / kit_qtd_inversores só entra quando NÃO há linhas.
+  const qtdInversoresLinhas = inversoresLinhas.reduce((acc, inv) => acc + (Number(inv.qtd) || 0), 0)
+  const qtdInversores =
+    qtdInversoresLinhas > 0
+      ? qtdInversoresLinhas
+      : Math.max(1, Number(kit?.qtd_inversores || p.kit_qtd_inversores || 1))
   const tipoLigacao = parseTipoLigacao(p)
   const dataEmissao = p.created ? new Date(p.created) : new Date()
   const dataValidade = p.data_validade
@@ -222,7 +228,7 @@ export function proposalDataDePublica(
     tipoLigacao,
     dataEmissao,
     kwInversor: Number(kit?.potencia_inversor_kw || p.kit_potencia_inversor_kw || 0) || undefined,
-    qtdInversores: Number(kit?.qtd_inversores || p.kit_qtd_inversores || 1),
+    qtdInversores,
   })
 
   // FOTOS: somente a CAPA — nenhuma foto de obras destacada (decisão do usuário).
@@ -412,7 +418,7 @@ export function proposalDataDePublica(
     painelGarantiaDesempenho: '30 anos',
     inversorModelo: inversorNome,
     inversorKw: Number(kit?.potencia_inversor_kw || p.kit_potencia_inversor_kw || 0),
-    inversorQtd: Number(kit?.qtd_inversores || p.kit_qtd_inversores || 1),
+    inversorQtd: qtdInversores,
     kitItens: bateriasKit.map((b) => ({
       nome: rotuloBateria(b),
       qtd: String(b.qtd || 1),
