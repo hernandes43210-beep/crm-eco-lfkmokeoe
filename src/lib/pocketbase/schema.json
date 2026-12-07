@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T14:27:36.672Z",
+  "generatedAt": "2026-12-07T13:35:38.569Z",
   "collections": [
     {
       "name": "users",
@@ -3135,6 +3135,12 @@
         {
           "name": "usar_cartao",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "itens_avulsos",
+          "type": "json",
           "required": false,
           "system": false
         }
