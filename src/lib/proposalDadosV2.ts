@@ -307,13 +307,17 @@ export function proposalDataDePublica(
     paraQue: 'Geração de energia limpa a partir do sol',
     incluso: '✓ Incluso',
   })
-  if (inversoresLinhas.length > 1) {
+  if (
+    inversoresLinhas.length > 1 ||
+    (inversoresLinhas.length === 1 && (Number(inversoresLinhas[0]?.qtd) || 0) > 1)
+  ) {
+    // Uma linha por modelo; a qtd de cada linha mostra "4×" quando o montador gravou 4.
     inversoresLinhas.forEach((inv, i) => {
       const nome =
         `${inv.marca} ${inv.modelo || ''}`.trim() + potInversorTxtDe(inv.potencia_kw) ||
         'Inversor string'
       itensKit.push({
-        qtd: String(inv.qtd || 1),
+        qtd: String(Number(inv.qtd) > 0 ? Number(inv.qtd) : 1),
         item: nome,
         paraQue:
           i === 0

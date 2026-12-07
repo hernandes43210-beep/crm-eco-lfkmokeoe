@@ -287,13 +287,16 @@ export function GerarPropostaModal({
     setPrecoVenda(k.preco_final > 0 ? k.preco_final : k.preco_venda)
 
     // Componentes a partir dos JSONs gravados (suporta múltiplos modelos com fallback para o 1º)
+    // Qtd. de inversores = SOMA das linhas gravadas pelo montador (campo JSON `inversor`).
+    // Usar só a 1ª linha fazia um kit com 4 inversores virar 1 na proposta.
+    const qtdInversoresSomada = inversores.reduce((acc, inv) => acc + (Number(inv.qtd) || 0), 0)
     setTechnicalValues({
       qtdPaineis:
         painel?.qtd ||
         (painel?.potencia_w ? Math.round((k.potencia_kwp * 1000) / painel.potencia_w) : 10),
       potenciaPainelW: painel?.potencia_w || 630,
       marcaPaineis: painel?.marca || 'TSUN POWER',
-      qtdInversores: inversor?.qtd || 1,
+      qtdInversores: qtdInversoresSomada > 0 ? qtdInversoresSomada : 1,
       marcaInversor: inversor?.marca || 'Sungrow',
       potenciaInversorKw: inversor?.potencia_kw || 5,
       tipoEstrutura: mapearTipoEstrutura(k.tipo_instalacao),
