@@ -799,6 +799,8 @@ export interface PublicProposta {
     cidade?: string
     estado?: string
     endereco?: string
+    bairro?: string
+    cep?: string
     consumo_mensal_kwh?: number
     status?: string
   }

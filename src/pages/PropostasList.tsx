@@ -210,6 +210,8 @@ export default function PropostasList() {
         cidade: lead?.cidade,
         estado: lead?.estado,
         endereco: lead?.endereco,
+        bairro: lead?.bairro,
+        cep: lead?.cep,
         consumo_mensal_kwh: lead?.consumo_mensal_kwh,
       },
       vendedor: {

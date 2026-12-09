@@ -269,6 +269,8 @@ export default function PropostaPublica() {
           cidade: proposta.lead?.cidade,
           estado: proposta.lead?.estado,
           endereco: proposta.lead?.endereco,
+          bairro: proposta.lead?.bairro,
+          cep: proposta.lead?.cep,
           consumo_mensal_kwh: proposta.lead?.consumo_mensal_kwh,
         },
         vendedor: {

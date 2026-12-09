@@ -229,6 +229,8 @@ routerAdd('GET', '/backend/v1/propostas/public/{token}', (e) => {
           cidade: lead.getString('cidade'),
           estado: lead.getString('estado'),
           endereco: lead.getString('endereco'),
+          bairro: lead.getString('bairro'),
+          cep: lead.getString('cep'),
           consumo_mensal_kwh: lead.getInt('consumo_mensal_kwh'),
           status: lead.getString('status'),
         }

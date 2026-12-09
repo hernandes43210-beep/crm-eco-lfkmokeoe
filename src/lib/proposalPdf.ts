@@ -272,7 +272,6 @@ parte da energia. As contas desta proposta já usam o cenário realista (${esc(d
 function paginaInvestimentoHtml(d: DadosV2): string {
   return `<div class="pv-page">
     ${cabecalhoInternoHtml(d, 4)}
->>>>>>>
     <div class="pv-pad" style="flex:1;display:flex;flex-direction:column;gap:3.5mm;">
       <div>
         <span class="pv-sec-tag">Investimento</span>

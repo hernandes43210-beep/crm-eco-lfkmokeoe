@@ -184,6 +184,7 @@ function folha2Html(d: DadosV2, urlAceite: string): string {
         </table>
       </div>
       ${d.areaInstalacaoTxt ? `<div style="font-size:8pt;color:${CORES_PROPOSTA.textoSuave};margin-top:1.5mm;">Área necessária para instalação dos painéis: <b style="color:${CORES_PROPOSTA.navy};">${esc(d.areaInstalacaoTxt)}</b></div>` : ''}
+      ${d.enderecoClienteTxt ? `<div style="font-size:8pt;color:${CORES_PROPOSTA.textoSuave};">Endereço da instalação: <b style="color:${CORES_PROPOSTA.navy};">${esc(d.enderecoClienteTxt)}</b></div>` : ''}
 
       <div class="pe-2col" style="margin-top:1mm;">
         <div class="pe-caixa">

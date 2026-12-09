@@ -357,6 +357,8 @@ export const ProposalsService = {
               cidade?: string
               estado?: string
               endereco?: string
+              bairro?: string
+              cep?: string
               consumo_mensal_kwh?: number
               status?: string
             }
@@ -460,6 +462,8 @@ export const ProposalsService = {
                 cidade: expandedLead.cidade,
                 estado: expandedLead.estado,
                 endereco: expandedLead.endereco,
+                bairro: expandedLead.bairro,
+                cep: expandedLead.cep,
                 consumo_mensal_kwh: expandedLead.consumo_mensal_kwh,
                 status: expandedLead.status,
               }
