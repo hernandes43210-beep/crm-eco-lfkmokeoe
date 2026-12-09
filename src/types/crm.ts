@@ -822,6 +822,8 @@ export interface PublicProposta {
     bateria?: unknown
     imagem_ia?: string
     imagem_ia_url?: string
+    /** Área total do kit em m² (legado do montador — fallback da área de instalação). */
+    area_m2?: number
   }
   vendedor?: {
     name?: string

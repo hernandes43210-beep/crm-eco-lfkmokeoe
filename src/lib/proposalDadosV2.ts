@@ -38,8 +38,33 @@ import {
   type LimiteInversorInfo,
 } from './proposalCalculos'
 
-/** Área aproximada por kWp (m²) — fallback quando o painel não traz área. */
+/** Área necessária para instalação do arranjo de painéis (m²).
+ *  Área por painel: usa `area_m2` da linha gravada pelo montador quando existe;
+ *  caso contrário, deriva da potência do painel. Padrão documentado: um painel
+ *  fotovoltaico de alta potência (referência 620 W) ocupa ~2,6 m² — ajuste a
+ *  constante abaixo se o padrão de fornecimento mudar. */
+export const AREA_PAINEL_PADRAO_M2 = 2.6
+/** Potência de referência usada para escalar a área padrão por painel (W). */
+const POTENCIA_REFERENCIA_W = 620
+/** Fallback grosso por kWp (m²) quando não há painel nem potência de painel. */
 const M2_POR_KWP = 5
+
+/** Área (m²) de UM painel: dimensão da linha do montador → potência da linha → padrão. */
+export function areaPainelM2DeLinha(
+  linha?: { area_m2?: unknown; potencia_w?: unknown } | null,
+): number {
+  const a = Number(linha?.area_m2)
+  if (Number.isFinite(a) && a > 0) return a
+  const w = Number(linha?.potencia_w)
+  if (Number.isFinite(w) && w > 0) return (w / POTENCIA_REFERENCIA_W) * AREA_PAINEL_PADRAO_M2
+  return AREA_PAINEL_PADRAO_M2
+}
+
+/** Rótulo pt-BR da área necessária (ex.: "≈ 62,4 m²"); '' quando não calculável. */
+export function rotuloAreaInstalacao(areaM2: number): string {
+  if (!Number.isFinite(areaM2) || areaM2 <= 0) return ''
+  return `≈ ${formatNumeroBR(Math.round(areaM2 * 10) / 10, 1)} m²`
+}
 
 export interface FotoProposta {
   url: string
@@ -101,6 +126,8 @@ export interface DadosV2 {
   potenciaKwp: number
   geracaoMensalKwh: number
   areaM2: number
+  /** Rótulo pronto (pt-BR) da área necessária, ex.: "≈ 62,4 m²" — '' se não calculável. */
+  areaInstalacaoTxt: string
   painelModelo: string
   painelQtd: number
   painelGarantiaProduto: string
@@ -396,6 +423,33 @@ export function proposalDataDePublica(
         { titulo: 'Financiamento', descricao: 'Com carência — consulte as condições.' },
       ]
 
+  // Área necessária para instalação: soma das linhas de painel do montador
+  // (qtd × área por painel, todas as linhas — não só a primeira); fallback pela
+  // potência de painel do kit; último caso: ~5 m² por kWp.
+  const qtdTotalPaineis = (() => {
+    const dasLinhas = paineisLinhas.reduce(
+      (acc, l) => acc + (Number(l.qtd) > 0 ? Number(l.qtd) : 1),
+      0,
+    )
+    return dasLinhas > 0 ? dasLinhas : painelQtdCalc
+  })()
+  const areaInstalacaoM2 = (() => {
+    if (paineisLinhas.length > 0) {
+      return paineisLinhas.reduce(
+        (acc, l) => acc + areaPainelM2DeLinha(l) * (Number(l.qtd) > 0 ? Number(l.qtd) : 1),
+        0,
+      )
+    }
+    const areaTotalKitEscalar = Number((kit as unknown as Record<string, unknown>)?.area_m2)
+    if (qtdTotalPaineis > 0 && potPainelW > 0) {
+      return qtdTotalPaineis * areaPainelM2DeLinha({ potencia_w: potPainelW })
+    }
+    if (Number.isFinite(areaTotalKitEscalar) && areaTotalKitEscalar > 0 && qtdTotalPaineis <= 0) {
+      return areaTotalKitEscalar
+    }
+    return potenciaKwp * M2_POR_KWP
+  })()
+
   return {
     empresa: emp,
     numero: p.token_publico || p.id || '',
@@ -415,7 +469,8 @@ export function proposalDataDePublica(
     consultorNome: p.vendedor?.name || '',
     potenciaKwp,
     geracaoMensalKwh: calc.geracaoMensalKwh,
-    areaM2: painel?.area_m2 && painel?.qtd ? painel.area_m2 * painel.qtd : potenciaKwp * M2_POR_KWP,
+    areaM2: areaInstalacaoM2,
+    areaInstalacaoTxt: rotuloAreaInstalacao(areaInstalacaoM2),
     painelModelo: painelNome,
     painelQtd: painelQtdCalc,
     painelGarantiaProduto: '12 anos',

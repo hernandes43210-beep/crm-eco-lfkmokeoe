@@ -245,6 +245,7 @@ function paginaSistemaHtml(d: DadosV2): string {
           <tbody>${tabelaItens}</tbody>
         </table>
       </div>
+      ${d.areaInstalacaoTxt ? `<div style="font-size:8.2pt;color:#5A6680;">Área necessária para instalação dos painéis: <b style="color:#0B1E4A;">${esc(d.areaInstalacaoTxt)}</b></div>` : ''}
 
       <div class="pv-perdas"><b>Por que considerar 20% de perdas?</b> Nenhum sistema entrega 100% da potência de catálogo: calor, cabos, poeira e a eficiência do inversor consomem parte da energia. As contas desta proposta já usam o cenário realista (${esc(d.txt.geracaoTxt)} líquidos por mês), e não o número otimista do folheto.</div>
 

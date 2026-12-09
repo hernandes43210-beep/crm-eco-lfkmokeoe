@@ -474,6 +474,9 @@ export const ProposalsService = {
                 descricao: expandedKit.descricao,
                 string_box: (expandedKit as any).string_box || undefined,
                 painel: (expandedKit as any).painel || undefined,
+                // Potência/área por painel (para calcular a área necessária de instalação)
+                potencia_painel_w: (expandedKit as any).potencia_painel_w || undefined,
+                area_m2: (expandedKit as any).area_m2 || undefined,
                 inversor: (expandedKit as any).inversor || undefined,
                 bateria: (expandedKit as any).bateria || undefined,
                 imagem_ia: expandedKit.imagem_ia,

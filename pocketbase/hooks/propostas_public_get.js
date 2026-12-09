@@ -264,6 +264,9 @@ routerAdd('GET', '/backend/v1/propostas/public/{token}', (e) => {
           painel: kit.get('painel') || undefined,
           inversor: kit.get('inversor') || undefined,
           bateria: kit.get('bateria') || undefined,
+          // Potência/área por painel (para calcular a área necessária de instalação)
+          potencia_painel_w: kit.getFloat('potencia_painel_w') || undefined,
+          area_m2: kit.getFloat('area_m2') || undefined,
           imagem_ia: kitImgIa,
           imagem_ia_url: kitImgIa
             ? '/api/files/' + kit.collection().id + '/' + kit.id + '/' + kitImgIa
