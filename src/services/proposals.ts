@@ -124,8 +124,15 @@ export const ProposalsService = {
 
   async createProposta(data: CreatePropostaPayload) {
     // Normaliza `formato` para uma opção válida do select (evita validation_invalid_value)
+    // e remove campos opcionais vazios/nulos: relações e selects vazios geram 400 no PocketBase.
+    const payloadLimpo: Record<string, unknown> = {}
+    for (const [chave, valor] of Object.entries(data)) {
+      if (valor === '' || valor === null || valor === undefined) continue
+      if (typeof valor === 'number' && !Number.isFinite(valor)) continue
+      payloadLimpo[chave] = valor
+    }
     const payloadFormato = {
-      ...data,
+      ...payloadLimpo,
       formato: normalizarFormatoProposta(data.formato),
     }
     const created = await pb.collection('propostas').create<Proposta>(payloadFormato, {
