@@ -12,6 +12,7 @@ import {
   type InversorJsonValor,
 } from '@/services/kitGerador'
 import { rotuloBateria } from './propostaBaterias'
+import { formatarEnderecoCompleto, type DadosLocalizacaoBase } from '@/utils/formatadorLocalizacao'
 import { formatarPotenciaW, formatarPotenciaKw } from './quickKitUtils'
 import { parseCondicoesPagamento } from './paymentConditionsParser'
 import {
@@ -128,6 +129,8 @@ export interface DadosV2 {
   areaM2: number
   /** Rótulo pronto (pt-BR) da área necessária, ex.: "≈ 62,4 m²" — '' se não calculável. */
   areaInstalacaoTxt: string
+  /** Endereço completo do cliente em uma linha (rua/número, bairro, cidade/UF, CEP) — '' quando o lead não tem endereço. */
+  enderecoClienteTxt: string
   painelModelo: string
   painelQtd: number
   painelGarantiaProduto: string
@@ -266,6 +269,13 @@ export function proposalDataDePublica(
   }
 
   const financiamentoTxt = 'ou financiamento com carência — consulte condições'
+
+  // Endereço completo do cliente (formatador único do CRM): monta a linha só com
+  // os campos existentes; sem endereço nenhum, a linha simplesmente não aparece.
+  const enderecoClienteTxt = (() => {
+    const linha = formatarEnderecoCompleto((p.lead ?? null) as unknown as DadosLocalizacaoBase)
+    return linha === 'Localização não informada' ? '' : linha
+  })()
 
   const fioBPctAtual = percentualFioB(dataEmissao)
   const fioBPctInt = Math.round(fioBPctAtual * 100)
@@ -471,6 +481,7 @@ export function proposalDataDePublica(
     geracaoMensalKwh: calc.geracaoMensalKwh,
     areaM2: areaInstalacaoM2,
     areaInstalacaoTxt: rotuloAreaInstalacao(areaInstalacaoM2),
+    enderecoClienteTxt,
     painelModelo: painelNome,
     painelQtd: painelQtdCalc,
     painelGarantiaProduto: '12 anos',

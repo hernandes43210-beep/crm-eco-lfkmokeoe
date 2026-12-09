@@ -246,13 +246,18 @@ function paginaSistemaHtml(d: DadosV2): string {
         </table>
       </div>
       ${d.areaInstalacaoTxt ? `<div style="font-size:8.2pt;color:#5A6680;">Área necessária para instalação dos painéis: <b style="color:#0B1E4A;">${esc(d.areaInstalacaoTxt)}</b></div>` : ''}
-
-      <div class="pv-perdas"><b>Por que considerar 20% de perdas?</b> Nenhum sistema entrega 100% da potência de catálogo: calor, cabos, poeira e a eficiência do inversor consomem parte da energia. As contas desta proposta já usam o cenário realista (${esc(d.txt.geracaoTxt)} líquidos por mês), e não o número otimista do folheto.</div>
+      ${d.enderecoClienteTxt ? `<div style="font-size:8.2pt;color:#5A6680;">Endereço da instalação: <b style="color:#0B1E4A;">${esc(d.enderecoClienteTxt)}</b></div>` : ''}
+      <div class="pv-perdas"><b>Por que considerar 20% de perdas?</b> Nenhum sistema entrega
+100% da potência de catálogo: calor, cabos, poeira e a eficiência do inversor consomem
+parte da energia. As contas desta proposta já usam o cenário realista (${esc(d.txt.geracaoTxt)} líquidos por mês), e não o número otimista do folheto.</div>
 
       <div class="pv-kpis3" style="margin-top:1mm;">
-        <div class="pv-kpi"><div class="k">Geração mensal líquida</div><div class="v">~${esc(d.txt.geracaoTxt)}</div></div>
-        <div class="pv-kpi"><div class="k">Cobertura da conta</div><div class="v">${esc(d.txt.coberturaTxt)}</div></div>
-        <div class="pv-kpi"><div class="k">Vida útil do sistema</div><div class="v">25+ anos</div></div>
+        <div class="pv-kpi"><div class="k">Geração mensal líquida</div>
+<div class="v">~${esc(d.txt.geracaoTxt)}</div></div>
+        <div class="pv-kpi"><div class="k">Cobertura da conta</div>
+<div class="v">${esc(d.txt.coberturaTxt)}</div></div>
+        <div class="pv-kpi"><div class="k">Vida útil do sistema</div>
+<div class="v">25+ anos</div></div>
       </div>
 
       ${alertaInversorHtml(d)}
@@ -267,6 +272,7 @@ function paginaSistemaHtml(d: DadosV2): string {
 function paginaInvestimentoHtml(d: DadosV2): string {
   return `<div class="pv-page">
     ${cabecalhoInternoHtml(d, 4)}
+>>>>>>>
     <div class="pv-pad" style="flex:1;display:flex;flex-direction:column;gap:3.5mm;">
       <div>
         <span class="pv-sec-tag">Investimento</span>

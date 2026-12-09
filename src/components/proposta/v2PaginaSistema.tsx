@@ -89,6 +89,13 @@ export function PaginaSistema({ d }: PaginaSistemaProps) {
           </div>
         )}
 
+        {/* endereço completo do cliente (quando o lead tem endereço cadastrado) */}
+        {d.enderecoClienteTxt && (
+          <div style={{ fontSize: '8.2pt', color: '#5A6680' }}>
+            Endereço da instalação: <b style={{ color: '#0B1E4A' }}>{d.enderecoClienteTxt}</b>
+          </div>
+        )}
+
         {/* box "Por que considerar 20% de perdas" */}
         <div className="pv-perdas">
           <b>Por que considerar 20% de perdas?</b> Nenhum sistema entrega 100% da potência de
