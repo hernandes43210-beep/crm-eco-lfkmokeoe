@@ -63,6 +63,81 @@ export function normalizarFormatoProposta(valor: unknown): 'story' | 'classica' 
     : 'classica'
 }
 
+/** Remove acentos e põe em minúsculas, para comparar textos livres com as opções do select. */
+function textoSemAcento(valor: unknown): string {
+  return String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+}
+
+/**
+ * Converte texto livre (ex.: "2 Entradas", "duas entradas") para o valor exato
+ * do select `propostas.kit_string_box`. Texto vazio ou não reconhecido → ''.
+ */
+export function normalizarStringBoxProposta(
+  valor: unknown,
+): '' | '1_entrada' | '2_entradas' | '3_entradas' {
+  const t = textoSemAcento(valor)
+  if (!t) return ''
+  if (t === '1_entrada' || t === '2_entradas' || t === '3_entradas') return t
+  if (/\b3\b|tres|3 ?e\b|3 ?entrada/.test(t)) return '3_entradas'
+  if (/\b2\b|duas|dois|2 ?e\b|2 ?entrada/.test(t)) return '2_entradas'
+  if (/\b1\b|uma|um\b|1 ?e\b|1 ?entrada/.test(t)) return '1_entrada'
+  return ''
+}
+
+/**
+ * Converte texto livre para o valor exato do select `propostas.kit_tipo_estrutura`.
+ * Qualquer texto não vazio que não case com as opções conhecidas vira 'outro'.
+ */
+export function normalizarTipoEstruturaProposta(
+  valor: unknown,
+): '' | 'solo_monoposte' | 'mini_trilho' | 'fibrocimento' | 'outro' {
+  const t = textoSemAcento(valor)
+  if (!t) return ''
+  if (t.includes('solo') || t.includes('monoposte')) return 'solo_monoposte'
+  if (t.includes('mini') || t.includes('trilho')) return 'mini_trilho'
+  if (t.includes('fibro')) return 'fibrocimento'
+  return 'outro'
+}
+
+/** Valores aceitos pelo select `propostas.status`. */
+const STATUS_VALIDOS = ['Rascunho', 'Enviada', 'Aceita', 'Recusada'] as const
+
+export function normalizarStatusProposta(valor: unknown): (typeof STATUS_VALIDOS)[number] {
+  const achado = STATUS_VALIDOS.find((s) => textoSemAcento(s) === textoSemAcento(valor))
+  return achado ?? 'Rascunho'
+}
+
+/** Valores aceitos pelo select `propostas.modalidade_venda`. */
+export function normalizarModalidadeVendaProposta(valor: unknown): 'avista' | 'fno' {
+  const t = textoSemAcento(valor)
+  return t === 'fno' ? 'fno' : 'avista'
+}
+
+/**
+ * Normaliza todos os campos select de `propostas` presentes no objeto (valores
+ * undefined/null são preservados como estão, para não sobrescrever no update).
+ */
+export function normalizarCamposSelectProposta<T extends object>(dados: T): T {
+  const saida: Record<string, unknown> = { ...(dados as Record<string, unknown>) }
+  const normalizadores: Record<string, (v: unknown) => unknown> = {
+    formato: normalizarFormatoProposta,
+    status: normalizarStatusProposta,
+    modalidade_venda: normalizarModalidadeVendaProposta,
+    kit_string_box: normalizarStringBoxProposta,
+    kit_tipo_estrutura: normalizarTipoEstruturaProposta,
+  }
+  for (const campo of Object.keys(normalizadores)) {
+    const valor = saida[campo]
+    if (valor === undefined || valor === null) continue
+    saida[campo] = normalizadores[campo](valor)
+  }
+  return saida as T
+}
+
 function generateRandomToken(length = 32): string {
   const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   let result = ''
@@ -122,9 +197,11 @@ export const ProposalsService = {
     })
   },
 
-  async createProposta(data: CreatePropostaPayload) {
-    // Normaliza `formato` para uma opção válida do select (evita validation_invalid_value)
-    // e remove campos opcionais vazios/nulos: relações e selects vazios geram 400 no PocketBase.
+  async createProposta(dataBruta: CreatePropostaPayload) {
+    // Normaliza os selects (formato, status, modalidade, string box, estrutura) para os
+    // valores exatos do PocketBase e remove campos opcionais vazios/nulos: selects vazios
+    // ou fora da lista geram 400 (validation_invalid_value).
+    const data = normalizarCamposSelectProposta(dataBruta)
     const payloadLimpo: Record<string, unknown> = {}
     for (const [chave, valor] of Object.entries(data)) {
       if (valor === '' || valor === null || valor === undefined) continue
@@ -161,10 +238,7 @@ export const ProposalsService = {
     data: Partial<Proposta>,
     options?: { registrarHistoricoLead?: boolean; resumoAlteracao?: string },
   ) {
-    const dadosNormalizados = { ...data }
-    if ('formato' in dadosNormalizados) {
-      dadosNormalizados.formato = normalizarFormatoProposta(dadosNormalizados.formato)
-    }
+    const dadosNormalizados = normalizarCamposSelectProposta(data)
     const updated = await pb.collection('propostas').update<Proposta>(id, dadosNormalizados, {
       expand: 'lead,kit,criado_por',
     })
