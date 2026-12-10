@@ -128,9 +128,22 @@ routerAdd(
     // Sem spread em nenhum lugar: o JSVM (goja) não tem __spreadValues/__spreadProps.
     let nomeVendedor = ''
     if (typeof body.lead_id === 'string' && body.lead_id.trim()) {
+      let leadRec = null
       try {
-        const leadRec = $app.findRecordById('leads', body.lead_id.trim())
+        leadRec = $app.findRecordById('leads', body.lead_id.trim())
+      } catch (_) {}
+      if (leadRec) {
+        // Só o dono do lead (proprietario) ou Admin/CEO pode usar o lead no chat
+        const papelClaude = auth.getString('role')
+        const ehAdminClaude = papelClaude === 'Admin' || papelClaude === 'CEO'
         const propId = (leadRec.getString('proprietario') || '').trim()
+        if (propId !== auth.id && !ehAdminClaude) {
+          return e.json(403, {
+            success: false,
+            error: 'sem_permissao',
+            message: 'Você não tem permissão para consultar este lead.',
+          })
+        }
         if (propId) {
           try {
             const vendedorRec = $app.findRecordById('users', propId)
@@ -138,7 +151,7 @@ routerAdd(
             if (nome) nomeVendedor = nome
           } catch (_) {}
         }
-      } catch (_) {}
+      }
     }
 
     // Prompt de sistema padrão: contexto da empresa + vendedor + regras de resposta.

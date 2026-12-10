@@ -72,6 +72,25 @@ routerAdd(
       })
     }
 
+    // Somente o dono do lead (proprietario) ou Admin/CEO pode consultar o envelope
+    const papelCs = e.auth.getString('role')
+    const ehAdminCs = papelCs === 'Admin' || papelCs === 'CEO'
+    if (!ehAdminCs) {
+      if (!envelopeRec) {
+        return e.json(403, { error: 'Sem permissão para consultar este envelope.' })
+      }
+      const leadDoEnvelopeId = (envelopeRec.getString('lead') || '').trim()
+      let leadDoEnvelope = null
+      if (leadDoEnvelopeId) {
+        try {
+          leadDoEnvelope = $app.findRecordById('leads', leadDoEnvelopeId)
+        } catch (_) {}
+      }
+      if (!leadDoEnvelope || leadDoEnvelope.getString('proprietario') !== e.auth.id) {
+        return e.json(403, { error: 'Sem permissão para consultar este envelope.' })
+      }
+    }
+
     const envId =
       clicksignEnvelopeId || (envelopeRec ? envelopeRec.getString('clicksign_envelope_id') : '')
     if (!envId) {
