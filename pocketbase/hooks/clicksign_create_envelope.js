@@ -121,6 +121,13 @@ routerAdd(
       return e.json(404, { error: 'Lead não encontrado.' })
     }
 
+    // 1.1 Somente o dono do lead (proprietario) ou Admin/CEO pode criar envelope para ele
+    const papelCriacao = e.auth.getString('role')
+    const ehAdminCriacao = papelCriacao === 'Admin' || papelCriacao === 'CEO'
+    if (!ehAdminCriacao && leadRecord.getString('proprietario') !== e.auth.id) {
+      return e.json(403, { error: 'Sem permissão para criar envelope para este lead.' })
+    }
+
     // 2.1 Resolver localização final: prioriza o link real do lead, descarta 0,0
     // e extrai coordenadas de um link válido do Maps quando possível.
     const leadLinkSalvo = leadRecord.getString('localizacao_link') || ''
