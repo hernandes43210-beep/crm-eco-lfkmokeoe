@@ -92,7 +92,12 @@ function rodapeInternoHtml(d: DadosV2, pagina: number): string {
 
 function fotoCapaHtml(d: DadosV2): string {
   if (!d.fotoCapa) {
-    return `<div class="pv-capa-foto" style="background:linear-gradient(140deg,#FFC629,#071636);"></div>`
+    // Sem imagem de capa: painel navy discreto com ícone de sol (mesmo fallback da tela).
+    return `<div class="pv-capa-foto" style="background:linear-gradient(150deg,#123063,#0B1E4A);display:flex;align-items:center;justify-content:center;">
+      <svg width="68" height="68" viewBox="0 0 24 24" fill="none" stroke="#FFC629" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.35">
+        <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+      </svg>
+    </div>`
   }
   return `<div class="pv-capa-foto">
       <img src="${esc(d.fotoCapa.url)}" alt="${esc(d.fotoCapa.legenda || 'Imagem do sistema solar proposto')}" />

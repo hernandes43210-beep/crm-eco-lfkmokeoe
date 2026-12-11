@@ -1,3 +1,4 @@
+import { Sun } from 'lucide-react'
 import type { DadosV2 } from '@/lib/proposalDadosV2'
 import { CORES_PROPOSTA } from '@/lib/proposalPdfCss'
 
@@ -41,17 +42,31 @@ interface FotoV2Props {
   d: DadosV2
 }
 
+/** Painel navy discreto no lugar da capa quando o kit não tem imagem. */
+export function PlaceholderCapaV2() {
+  return (
+    <div
+      className="pv-capa-foto"
+      style={{
+        background: `linear-gradient(150deg, ${CORES_PROPOSTA.navy}, ${CORES_PROPOSTA.navyEscuro})`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      aria-hidden="true"
+    >
+      <Sun
+        style={{ width: '18mm', height: '18mm', color: CORES_PROPOSTA.amarelo, opacity: 0.35 }}
+        strokeWidth={1.5}
+      />
+    </div>
+  )
+}
+
 /** Foto de CAPA do kit (única foto permitida — decisão do usuário: nada de fotos de obras). */
 export function FotoV2({ d }: FotoV2Props) {
   if (!d.fotoCapa) {
-    return (
-      <div
-        className="pv-capa-foto"
-        style={{
-          background: `linear-gradient(140deg, ${CORES_PROPOSTA.amarelo}, ${CORES_PROPOSTA.navyEscuro})`,
-        }}
-      />
-    )
+    return <PlaceholderCapaV2 />
   }
   return (
     <div className="pv-capa-foto">
