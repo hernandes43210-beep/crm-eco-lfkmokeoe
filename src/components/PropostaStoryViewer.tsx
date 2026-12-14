@@ -46,6 +46,7 @@ import {
   FATOR_PERDAS_SISTEMA,
 } from '@/lib/solarUtils'
 import { parseKitDetailedItems } from '@/lib/kitItemsParser'
+import { rotuloStringBox } from '@/lib/proposalDadosV2'
 import { parseBateriasJson } from '@/services/kitGerador'
 import { rotuloBateria, totalKwhBaterias } from '@/lib/propostaBaterias'
 import { parseCondicoesPagamento } from '@/lib/paymentConditionsParser'
@@ -245,9 +246,9 @@ export function PropostaStoryViewer({
   const temMultiplosInversores = inversoresItens.length > 1
 
   const stringBoxDesc =
-    (proposta as any)?.kit_string_box ||
-    proposta.kit?.string_box ||
-    specs.itens.find((it) => it.tipo === 'string_box')?.nome
+    rotuloStringBox((proposta as any)?.kit_string_box || proposta.kit?.string_box || '') ||
+    specs.itens.find((it) => it.tipo === 'string_box')?.nome ||
+    ''
 
   // Dados de tipo de instalação e estrutura de fixação:
   // Vêm de dossies_engenharia (tipo_instalacao/tipo_estrutura_detalhe) ou da proposta (kit_tipo_estrutura)

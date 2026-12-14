@@ -72,6 +72,20 @@ export interface FotoProposta {
   legenda?: string
 }
 
+/** Rótulos amigáveis da string box (mesmos textos usados pelo parser do Story). */
+const ROTULOS_STRING_BOX: Record<string, string> = {
+  '1_entrada': 'String Box 1 entrada (1E/1S)',
+  '2_entradas': 'String Box 2 entradas (2E/2S)',
+  '3_entradas': 'String Box 3 entradas (3E/3S)',
+}
+
+/** Rótulo amigável da string box (ex.: "String Box 2 entradas (2E/2S)"); '' quando vazio. */
+export function rotuloStringBox(valor: unknown): string {
+  const v = String(valor ?? '').trim()
+  if (!v) return ''
+  return ROTULOS_STRING_BOX[v] || `String Box ${v.replace(/_/g, ' ')}`
+}
+
 export interface EmpresaProposta {
   nome: string
   slogan: string
@@ -380,7 +394,7 @@ export function proposalDataDePublica(
   if (stringBoxTxt) {
     itensKit.push({
       qtd: '1',
-      item: `String box ${stringBoxTxt}`,
+      item: rotuloStringBox(stringBoxTxt),
       paraQue: 'Proteção e comando do sistema (disjuntores e DPS)',
       incluso: '✓ Incluso',
     })

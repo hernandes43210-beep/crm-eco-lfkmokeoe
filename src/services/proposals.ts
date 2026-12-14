@@ -534,6 +534,15 @@ export const ProposalsService = {
           ultima_visualizacao: found.ultima_visualizacao,
           visualizacoes_historico: found.visualizacoes_historico,
           created: found.created,
+          kit_marca_painel: (found as any).kit_marca_painel || undefined,
+          kit_marca_inversor: (found as any).kit_marca_inversor || undefined,
+          kit_tipo_estrutura: (found as any).kit_tipo_estrutura || undefined,
+          kit_potencia_painel_w: (found as any).kit_potencia_painel_w || undefined,
+          kit_qtd_inversores: (found as any).kit_qtd_inversores || undefined,
+          kit_potencia_inversor_kw: (found as any).kit_potencia_inversor_kw || undefined,
+          kit_descricao: (found as any).kit_descricao || undefined,
+          kit_string_box: (found as any).kit_string_box || undefined,
+          kit_baterias: (found as any).kit_baterias || undefined,
           lead: expandedLead
             ? {
                 id: expandedLead.id,
