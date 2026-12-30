@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T18:10:59.561Z",
+  "generatedAt": "2026-12-30T19:50:08.903Z",
   "collections": [
     {
       "name": "users",
@@ -1601,6 +1601,12 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "signaturas_notificadas",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -1777,7 +1783,8 @@
             "homologacao_art",
             "comprovante_pagamento",
             "proposta_concluida",
-            "instalacao"
+            "instalacao",
+            "assinatura"
           ]
         }
       ],
