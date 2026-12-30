@@ -471,7 +471,64 @@ routerAdd(
       }
     }
 
+    // 6.1 PASSO 4b: Criar requisito de AUTENTICAÇÃO (provide_evidence / email).
+    // A API v3 exige que cada par signatário+documento tenha DOIS requisitos:
+    // 'agree' (qualificação, criado acima) E 'provide_evidence' (autenticação).
+    // Sem o segundo, a ativação do envelope falha com 422
+    // ("há signatário(s) sem os requisitos necessários") e o cliente nunca recebe o e-mail.
+    if (clicksignDocId && clicksignSignerId) {
+      try {
+        const evidRes = $http.send({
+          url: baseUrl + '/api/v3/envelopes/' + envelopeId + '/requirements',
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            data: {
+              type: 'requirements',
+              attributes: {
+                action: 'provide_evidence',
+                auth: 'email',
+              },
+              relationships: {
+                document: {
+                  data: { type: 'documents', id: clicksignDocId },
+                },
+                signer: {
+                  data: { type: 'signers', id: clicksignSignerId },
+                },
+              },
+            },
+          }),
+          timeout: 30,
+        })
+        console.log(
+          '[clicksign_create_envelope] Passo 4b (requirements provide_evidence/email) status:',
+          evidRes.statusCode,
+          'body:',
+          JSON.stringify(evidRes.json || evidRes.raw),
+        )
+        if (evidRes.statusCode < 200 || evidRes.statusCode >= 300) {
+          console.error(
+            '[clicksign_create_envelope] Erro Passo 4b provide_evidence:',
+            evidRes.statusCode,
+            formatClicksignError(evidRes, ''),
+          )
+        }
+      } catch (evidErr) {
+        console.error(
+          '[clicksign_create_envelope] Exceção Passo 4b provide_evidence:',
+          evidErr.message,
+        )
+      }
+    }
+
     // 7. PASSO 5: Ativar envelope (PATCH /api/v3/envelopes/:envelope_id com status: "running")
+    // A ativação SÓ funciona se cada signatário tiver os dois requisitos no documento:
+    // 'agree' (qualificação) e 'provide_evidence' (autenticação). Sem o segundo, a Clicksign
+    // responde 422 "há signatário(s) sem os requisitos necessários".
+    let ativacaoOk = false
+    let ativacaoStatus = 0
+    let ativacaoErro = ''
     let activeRes = null
     try {
       activeRes = $http.send({
@@ -496,10 +553,85 @@ routerAdd(
         activeRes ? JSON.stringify(activeRes.json || activeRes.raw) : '',
       )
     } catch (actErr) {
-      console.warn('[clicksign_create_envelope] Exceção Passo 5 ativação:', actErr.message)
+      console.error('[clicksign_create_envelope] Exceção Passo 5 ativação:', actErr.message)
+      ativacaoErro = 'Erro de conexão com a Clicksign na ativação do envelope: ' + actErr.message
+    }
+    if (activeRes) {
+      ativacaoStatus = activeRes.statusCode
+      if (activeRes.statusCode >= 200 && activeRes.statusCode < 300) {
+        ativacaoOk = true
+      } else {
+        ativacaoErro = formatClicksignError(
+          activeRes,
+          'Falha ao ativar envelope na Clicksign (o cliente não recebeu o pedido de assinatura).',
+        )
+      }
+    }
+    if (!ativacaoErro && !ativacaoOk) {
+      ativacaoErro = 'Falha ao ativar envelope na Clicksign (sem resposta do servidor).'
+    }
+
+    if (!ativacaoOk) {
+      // Ativação falhou: gravar o envelope com o STATUS REAL (draft na Clicksign) + o erro,
+      // e devolver erro ao vendedor — nunca 'running' nem "enviado com sucesso".
+      console.error(
+        '[clicksign_create_envelope] Ativação falhou (HTTP',
+        ativacaoStatus,
+        '):',
+        ativacaoErro,
+      )
+      try {
+        const colFalha = $app.findCollectionByNameOrId('assinaturas_envelopes')
+        const recFalha = new Record(colFalha)
+        recFalha.set('lead', leadId)
+        if (documentoId) recFalha.set('documento', documentoId)
+        recFalha.set('tipo_documento', tipoDocumento)
+        recFalha.set('clicksign_envelope_id', envelopeId)
+        recFalha.set('clicksign_document_id', clicksignDocId)
+        recFalha.set('clicksign_signer_id', clicksignSignerId)
+        recFalha.set('clicksign_requirement_id', clicksignReqId)
+        recFalha.set('status', 'draft')
+        recFalha.set('nome_envelope', envelopeNome)
+        recFalha.set('signatario_nome', signerNome)
+        recFalha.set('signatario_email', signerEmail)
+        if (signerCpf) recFalha.set('signatario_cpf', signerCpf)
+        if (signerTelefone) recFalha.set('signatario_telefone', signerTelefone)
+        recFalha.set('mensagem_erro', ativacaoErro)
+        recFalha.set(
+          'dados_resposta',
+          JSON.stringify({
+            envelope: envelopeData,
+            document: docData,
+            signer: signerData,
+            ativacao_erro: ativacaoErro,
+          }),
+        )
+        let authIdFalha = ''
+        try {
+          authIdFalha = e.auth ? e.auth.id : ''
+        } catch (_) {}
+        if (authIdFalha) recFalha.set('criado_por', authIdFalha)
+        $app.save(recFalha)
+      } catch (saveFalhaErr) {
+        console.error(
+          '[clicksign_create_envelope] Falha ao gravar envelope com erro de ativação:',
+          saveFalhaErr.message,
+        )
+      }
+      return e.json(ativacaoStatus >= 400 && ativacaoStatus < 500 ? ativacaoStatus : 502, {
+        error:
+          'A Clicksign NÃO ativou o envelope — o cliente não recebeu o pedido de assinatura. Motivo: ' +
+          ativacaoErro,
+        envelope_id: envelopeId,
+        status: 'draft',
+      })
     }
 
     // 7.1 Enviar notificação para o signatário (POST /api/v3/envelopes/:envelope_id/notifications)
+    // O envelope já está ativo (running): se a notificação falhar, avisamos no retorno,
+    // mas o envio não é desfeito.
+    let notifOk = false
+    let notifErro = ''
     try {
       const notifRes = $http.send({
         url: baseUrl + '/api/v3/envelopes/' + envelopeId + '/notifications',
@@ -517,8 +649,20 @@ routerAdd(
         '[clicksign_create_envelope] Passo 7.1 (notifications) status:',
         notifRes ? notifRes.statusCode : 'none',
       )
+      if (notifRes && notifRes.statusCode >= 200 && notifRes.statusCode < 300) {
+        notifOk = true
+      } else if (notifRes) {
+        notifErro = formatClicksignError(notifRes, 'Falha ao notificar o signatário na Clicksign.')
+      }
     } catch (notifErr) {
-      console.warn('[clicksign_create_envelope] Exceção Passo 7.1 notificações:', notifErr.message)
+      console.error('[clicksign_create_envelope] Exceção Passo 7.1 notificações:', notifErr.message)
+      notifErro = 'Erro de conexão ao notificar o signatário: ' + notifErr.message
+    }
+    if (!notifOk && !notifErro) {
+      notifErro = 'Não foi possível confirmar a notificação do signatário na Clicksign.'
+    }
+    if (notifErro) {
+      console.warn('[clicksign_create_envelope] Envelope ativo, mas notificação falhou:', notifErro)
     }
 
     // 8. PASSO 6: Buscar link de assinatura do signatário
@@ -562,6 +706,9 @@ routerAdd(
     envelopeRec.set('clicksign_document_id', clicksignDocId)
     envelopeRec.set('clicksign_signer_id', clicksignSignerId)
     envelopeRec.set('clicksign_requirement_id', clicksignReqId)
+    if (notifErro) {
+      envelopeRec.set('mensagem_erro', 'Notificação ao signatário falhou: ' + notifErro)
+    }
     envelopeRec.set('status', 'running')
     envelopeRec.set('nome_envelope', envelopeNome)
     envelopeRec.set('signatario_nome', signerNome)
@@ -653,6 +800,16 @@ routerAdd(
       $app.save(leadRecord)
     } catch (_) {}
 
+    // Envelope ATIVO: sucesso. Se a notificação por e-mail falhou, avisar no retorno
+    // (o envelope já está running — o cliente também pode ser notificado manualmente).
+    let msgSucesso =
+      'Envelope ativado com sucesso na Clicksign! O signatário receberá o e-mail para assinar.'
+    if (notifErro) {
+      msgSucesso =
+        'Envelope ativado na Clicksign, mas a notificação por e-mail FALHOU: ' +
+        notifErro +
+        ' Envie o link de assinatura manualmente ao cliente.'
+    }
     return e.json(200, {
       success: true,
       envelope_id: envelopeId,
@@ -662,7 +819,9 @@ routerAdd(
       link_assinatura: linkAssinatura,
       record_id: envelopeRec.id,
       localizacao_cliente: localizacaoCliente,
-      message: 'Envelope criado com sucesso e enviado para assinatura digital!',
+      notificado: notifOk,
+      aviso_notificacao: notifErro || '',
+      message: msgSucesso,
     })
   },
   $apis.requireAuth(),
