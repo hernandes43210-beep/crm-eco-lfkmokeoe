@@ -23,6 +23,7 @@ import {
   Loader2,
   FileCheck2,
   UserCheck,
+  Users,
   AlertCircle,
   ShieldCheck,
   ExternalLink,
@@ -187,9 +188,16 @@ export function SendClicksignModal({
         localizacao_cliente: locResult.displayUrl,
       })
 
+      // Cliente E representante da empresa (2º signatário) recebem o e-mail da Clicksign
+      const avisoNotif = res?.aviso_notificacao || ''
       toast({
-        title: 'Envelope enviado para assinatura!',
-        description: `O link de assinatura foi gerado com sucesso via Clicksign.`,
+        title: avisoNotif
+          ? 'Envelope ativado, mas o e-mail falhou'
+          : 'Envelope enviado para assinatura!',
+        description: avisoNotif
+          ? avisoNotif
+          : 'Cliente e representante da empresa receberão o e-mail da Clicksign para assinar.',
+        variant: avisoNotif ? 'destructive' : undefined,
       })
 
       onSuccess?.()
@@ -260,8 +268,9 @@ export function SendClicksignModal({
                   Validade Jurídica Integral (MP 2.200-2/2001)
                 </span>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  O envelope será criado na Clicksign com 1 documento PDF e 1 signatário. O cliente
-                  receberá o link seguro por e-mail e você poderá enviá-lo pelo WhatsApp.
+                  O envelope será criado na Clicksign com 1 documento PDF e 2 signatários: o cliente
+                  e o representante da empresa (HERNANDES), cada um recebendo o link seguro por
+                  e-mail.
                 </p>
               </div>
             </div>
@@ -334,6 +343,21 @@ export function SendClicksignModal({
                   placeholder="(69) 99999-9999"
                   className="h-9 text-xs"
                 />
+              </div>
+
+              {/* Representante da empresa: 2º signatário do envelope */}
+              <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[#0B7A5B]" />
+                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                    Representante da Empresa (2º signatário)
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 -mt-1">
+                  O contrato será enviado também para <b>HERNANDES</b>{' '}
+                  (&lt;hernandes43210@gmail.com&gt;), que assina como representante da Ecosolar via
+                  e-mail da Clicksign.
+                </p>
               </div>
 
               {/* Endereço / Localidade do Cliente */}

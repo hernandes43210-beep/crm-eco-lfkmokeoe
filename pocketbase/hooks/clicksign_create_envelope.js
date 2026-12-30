@@ -1,8 +1,12 @@
 // POST /backend/v1/integrations/clicksign/create-envelope
-// Cria um envelope com 1 documento e 1 signatário na API v3 da Clicksign.
+// Cria um envelope com 1 documento e 2 signatários na API v3 da Clicksign:
+// 1) o cliente do lead (informado pelo frontend) e 2) o representante da empresa
+// (configurável em integracoes_config: chave='clicksign', dados_extras
+// {signatario_nome, signatario_email}; padrão "HERNANDES" / hernandes43210@gmail.com).
+// Ambos recebem e-mail da Clicksign para assinar, com requisitos
+// agree (qualificação) + provide_evidence (auth email) por par signatário+documento.
 // Ativa o envelope e armazena os dados na coleção 'assinaturas_envelopes'.
-// Registra o evento na timeline do lead.
-// Requer autenticação.
+// Registra o evento na timeline do lead. Requer autenticação.
 
 routerAdd(
   'POST',
@@ -43,6 +47,43 @@ routerAdd(
     }
     if (!baseUrl) baseUrl = 'https://app.clicksign.com'
     if (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1)
+
+    // 2.1 Representante da empresa (2º signatário): integracoes_config (chave='clicksign')
+    // > variáveis de ambiente > padrão. Sem spread (JSVM goja não suporta).
+    let repNome = ''
+    let repEmail = ''
+    try {
+      const cfgList = $app.findRecordsByFilter(
+        'integracoes_config',
+        "chave = 'clicksign'",
+        '-created',
+        1,
+        0,
+      )
+      if (cfgList && cfgList.length > 0) {
+        const extras = (cfgList[0].getString('dados_extras') || '').trim()
+        if (extras) {
+          try {
+            const extrasObj = JSON.parse(extras)
+            if (extrasObj && typeof extrasObj.signatario_nome === 'string') {
+              repNome = extrasObj.signatario_nome.trim()
+            }
+            if (extrasObj && typeof extrasObj.signatario_email === 'string') {
+              repEmail = extrasObj.signatario_email.trim().toLowerCase()
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    if (!repNome || !repEmail) {
+      try {
+        if (!repNome) repNome = ($os.getenv('CLICKSIGN_SIGNATARIO_NOME') || '').trim()
+        if (!repEmail)
+          repEmail = ($os.getenv('CLICKSIGN_SIGNATARIO_EMAIL') || '').trim().toLowerCase()
+      } catch (_) {}
+    }
+    if (!repNome) repNome = 'HERNANDES'
+    if (!repEmail || repEmail.indexOf('@') === -1) repEmail = 'hernandes43210@gmail.com'
 
     const body = e.requestInfo().body || {}
     const leadId = (body.lead_id || '').trim()
@@ -111,6 +152,22 @@ routerAdd(
     }
     if (!signerEmail || signerEmail.indexOf('@') === -1) {
       return e.json(400, { error: 'E-mail do signatário inválido ou não informado.' })
+    }
+    // Helper: nome do signatário com pelo menos duas palavras (exigência da API v3)
+    const safeSignerNomeTwoWords = (nome, sufixo) => {
+      let safe = (nome || '').trim()
+      if (!safe) safe = 'Representante ' + sufixo
+      if (safe.split(/\s+/).length < 2) {
+        safe = safe + ' ' + sufixo
+      }
+      return safe
+    }
+
+    // Não permitir que o cliente e o representante sejam a mesma pessoa/e-mail:
+    // desambigua apenas o NOME do representante (o e-mail permanece o mesmo —
+    // a Clicksign aceita o mesmo e-mail em dois signatários do envelope).
+    if (signerEmail === repEmail) {
+      repNome = safeSignerNomeTwoWords(repNome, '(Empresa)')
     }
 
     // 1. Obter o Lead no banco
@@ -224,6 +281,12 @@ routerAdd(
       signerCpf,
       'tel:',
       signerTelefone,
+    )
+    console.log(
+      '[clicksign_create_envelope] Segundo signatário (representante):',
+      repNome,
+      'email:',
+      repEmail,
     )
 
     // Helper interno para formatar erros da Clicksign ou resposta HTTP
@@ -345,7 +408,7 @@ routerAdd(
     const docData = (docRes.json && docRes.json.data) || {}
     const clicksignDocId = docData.id || ''
 
-    // 5. PASSO 3: Criar signatário (POST /api/v3/envelopes/:envelope_id/signers)
+    // 5. PASSO 3: Criar os DOIS signatários (POST /api/v3/envelopes/:envelope_id/signers)
     // Formatar CPF se tiver 11 dígitos para o padrão esperado 000.000.000-00
     let formattedCpf = ''
     if (signerCpf && signerCpf.length === 11) {
@@ -378,147 +441,156 @@ routerAdd(
       signerAttributes.phone_number = signerTelefone
     }
 
-    let signerRes = null
-    try {
-      signerRes = $http.send({
-        url: baseUrl + '/api/v3/envelopes/' + envelopeId + '/signers',
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({
-          data: {
-            type: 'signers',
-            attributes: signerAttributes,
-          },
-        }),
-        timeout: 30,
-      })
-    } catch (sErr) {
-      console.error('[clicksign_create_envelope] Exceção ao cadastrar signatário:', sErr.message)
-      return e.json(500, {
-        error: 'Erro ao cadastrar signatário na Clicksign: ' + sErr.message,
-      })
+    // Atributos do representante da empresa (2º signatário) — mesmos requisitos,
+    // sem CPF/telefone (identificação por e-mail via provide_evidence).
+    const repAttributes = {
+      name: safeSignerNomeTwoWords(repNome, '(Empresa)'),
+      email: repEmail,
+      has_documentation: false,
+      communicate_events: {
+        document_signed: 'email',
+        signature_request: 'email',
+        signature_reminder: 'email',
+      },
     }
 
-    console.log(
-      '[clicksign_create_envelope] Passo 3 (signers) status:',
-      signerRes.statusCode,
-      'body:',
-      JSON.stringify(signerRes.json || signerRes.raw),
-    )
-
-    if (signerRes.statusCode < 200 || signerRes.statusCode >= 300) {
-      const msg = formatClicksignError(signerRes, 'Falha ao cadastrar signatário na Clicksign.')
-      console.error(
-        '[clicksign_create_envelope] Erro Passo 3 Clicksign:',
-        signerRes.statusCode,
-        msg,
-      )
-      return e.json(signerRes.statusCode, {
-        error: 'A Clicksign rejeitou o signatário: ' + msg,
-        status: signerRes.statusCode,
-      })
-    }
-
-    const signerData = (signerRes.json && signerRes.json.data) || {}
-    const clicksignSignerId = signerData.id || ''
-
-    // 6. PASSO 4: Criar requisito de qualificação/assinatura (POST /api/v3/envelopes/:envelope_id/requirements)
-    let reqRes = null
-    let clicksignReqId = ''
-    if (clicksignDocId && clicksignSignerId) {
+    // Helper que cria um signatário e devolve { id, data } ou erro já formatado
+    const criarSignatario = (attributes) => {
+      let res = null
       try {
-        reqRes = $http.send({
-          url: baseUrl + '/api/v3/envelopes/' + envelopeId + '/requirements',
+        res = $http.send({
+          url: baseUrl + '/api/v3/envelopes/' + envelopeId + '/signers',
           method: 'POST',
           headers: headers,
           body: JSON.stringify({
             data: {
-              type: 'requirements',
-              attributes: {
-                action: 'agree',
-                role: 'sign',
-              },
-              relationships: {
-                document: {
-                  data: { type: 'documents', id: clicksignDocId },
-                },
-                signer: {
-                  data: { type: 'signers', id: clicksignSignerId },
-                },
-              },
+              type: 'signers',
+              attributes: attributes,
             },
           }),
           timeout: 30,
         })
-        console.log(
-          '[clicksign_create_envelope] Passo 4 (requirements agree/sign) status:',
-          reqRes.statusCode,
-          'body:',
-          JSON.stringify(reqRes.json || reqRes.raw),
-        )
-        if (reqRes.statusCode >= 200 && reqRes.statusCode < 300) {
-          const reqData = (reqRes.json && reqRes.json.data) || {}
-          clicksignReqId = reqData.id || ''
-        } else {
-          console.warn(
-            '[clicksign_create_envelope] Aviso Passo 4 requirements status:',
-            reqRes.statusCode,
-            formatClicksignError(reqRes, ''),
-          )
-        }
-      } catch (reqErr) {
-        console.warn('[clicksign_create_envelope] Exceção Passo 4 requirements:', reqErr.message)
+      } catch (sErr) {
+        return { erro: 'Erro ao cadastrar signatário na Clicksign: ' + sErr.message }
       }
+      console.log(
+        '[clicksign_create_envelope] Passo 3 (signers) status:',
+        res.statusCode,
+        'email:',
+        attributes.email,
+        'body:',
+        JSON.stringify(res.json || res.raw),
+      )
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        const msg = formatClicksignError(res, 'Falha ao cadastrar signatário na Clicksign.')
+        console.error(
+          '[clicksign_create_envelope] Erro Passo 3 Clicksign:',
+          res.statusCode,
+          attributes.email,
+          msg,
+        )
+        return { erro: 'A Clicksign rejeitou o signatário: ' + msg, status: res.statusCode }
+      }
+      const data = (res.json && res.json.data) || {}
+      return { id: data.id || '', data: data }
     }
 
-    // 6.1 PASSO 4b: Criar requisito de AUTENTICAÇÃO (provide_evidence / email).
-    // A API v3 exige que cada par signatário+documento tenha DOIS requisitos:
-    // 'agree' (qualificação, criado acima) E 'provide_evidence' (autenticação).
-    // Sem o segundo, a ativação do envelope falha com 422
-    // ("há signatário(s) sem os requisitos necessários") e o cliente nunca recebe o e-mail.
-    if (clicksignDocId && clicksignSignerId) {
-      try {
-        const evidRes = $http.send({
-          url: baseUrl + '/api/v3/envelopes/' + envelopeId + '/requirements',
-          method: 'POST',
-          headers: headers,
-          body: JSON.stringify({
-            data: {
-              type: 'requirements',
-              attributes: {
-                action: 'provide_evidence',
-                auth: 'email',
-              },
-              relationships: {
-                document: {
-                  data: { type: 'documents', id: clicksignDocId },
+    const clienteCriado = criarSignatario(signerAttributes)
+    if (clienteCriado.erro) {
+      return e.json(clienteCriado.status || 500, { error: clienteCriado.erro })
+    }
+    const clicksignSignerId = clienteCriado.id
+    const signerData = clienteCriado.data
+
+    const repCriado = criarSignatario(repAttributes)
+    if (repCriado.erro) {
+      return e.json(repCriado.status || 500, { error: repCriado.erro })
+    }
+    const clicksignRepSignerId = repCriado.id
+    const repSignerData = repCriado.data
+
+    // 6. PASSO 4: requisitos de qualificação/assinatura (POST .../requirements)
+    // Por par signatário+documento: 'agree' (qualificação) e 'provide_evidence' (auth email).
+    // A API v3 exige AMBOS para cada signatário — sem o segundo, a ativação falha com 422
+    // ("há signatário(s) sem os requisitos necessários") e ninguém recebe o e-mail.
+    let clicksignReqId = ''
+    if (clicksignDocId) {
+      const paresRequisitos = []
+      if (clicksignSignerId) {
+        paresRequisitos.push({ signerId: clicksignSignerId, acao: 'agree' })
+        paresRequisitos.push({ signerId: clicksignSignerId, acao: 'provide_evidence' })
+      }
+      if (clicksignRepSignerId) {
+        paresRequisitos.push({ signerId: clicksignRepSignerId, acao: 'agree' })
+        paresRequisitos.push({ signerId: clicksignRepSignerId, acao: 'provide_evidence' })
+      }
+
+      for (let i = 0; i < paresRequisitos.length; i++) {
+        const par = paresRequisitos[i]
+        const attrsRequisito =
+          par.acao === 'agree'
+            ? { action: 'agree', role: 'sign' }
+            : { action: 'provide_evidence', auth: 'email' }
+        let reqRes = null
+        try {
+          reqRes = $http.send({
+            url: baseUrl + '/api/v3/envelopes/' + envelopeId + '/requirements',
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify({
+              data: {
+                type: 'requirements',
+                attributes: attrsRequisito,
+                relationships: {
+                  document: {
+                    data: { type: 'documents', id: clicksignDocId },
+                  },
+                  signer: {
+                    data: { type: 'signers', id: par.signerId },
+                  },
                 },
-                signer: {
-                  data: { type: 'signers', id: clicksignSignerId },
-                },
               },
-            },
-          }),
-          timeout: 30,
-        })
-        console.log(
-          '[clicksign_create_envelope] Passo 4b (requirements provide_evidence/email) status:',
-          evidRes.statusCode,
-          'body:',
-          JSON.stringify(evidRes.json || evidRes.raw),
-        )
-        if (evidRes.statusCode < 200 || evidRes.statusCode >= 300) {
-          console.error(
-            '[clicksign_create_envelope] Erro Passo 4b provide_evidence:',
-            evidRes.statusCode,
-            formatClicksignError(evidRes, ''),
+            }),
+            timeout: 30,
+          })
+          console.log(
+            '[clicksign_create_envelope] Passo 4 (requirement ' + par.acao + ') status:',
+            reqRes.statusCode,
+            'signer:',
+            par.signerId,
+            'body:',
+            JSON.stringify(reqRes.json || reqRes.raw),
           )
+        } catch (reqErr) {
+          console.warn(
+            '[clicksign_create_envelope] Exceção Passo 4 requirement ' + par.acao + ':',
+            reqErr.message,
+          )
+          reqRes = null
         }
-      } catch (evidErr) {
-        console.error(
-          '[clicksign_create_envelope] Exceção Passo 4b provide_evidence:',
-          evidErr.message,
-        )
+        if (reqRes && reqRes.statusCode >= 200 && reqRes.statusCode < 300) {
+          const reqData = (reqRes.json && reqRes.json.data) || {}
+          if (par.acao === 'agree' && par.signerId === clicksignSignerId && reqData.id) {
+            clicksignReqId = reqData.id
+          }
+        } else {
+          // Requisito é OBRIGATÓRIO para a ativação: falhou = abortar com erro real
+          const msgReq = reqRes
+            ? formatClicksignError(
+                reqRes,
+                'Falha ao criar requisito ' + par.acao + ' na Clicksign.',
+              )
+            : 'Erro de conexão ao criar requisito ' + par.acao + ' na Clicksign.'
+          console.error(
+            '[clicksign_create_envelope] Erro Passo 4 (requirement ' + par.acao + '):',
+            reqRes ? reqRes.statusCode : 'sem resposta',
+            msgReq,
+          )
+          return e.json(502, {
+            error: 'A Clicksign rejeitou o requisito de assinatura (' + par.acao + '): ' + msgReq,
+            envelope_id: envelopeId,
+          })
+        }
       }
     }
 
@@ -563,7 +635,7 @@ routerAdd(
       } else {
         ativacaoErro = formatClicksignError(
           activeRes,
-          'Falha ao ativar envelope na Clicksign (o cliente não recebeu o pedido de assinatura).',
+          'Falha ao ativar envelope na Clicksign (os signatários não receberam o pedido de assinatura).',
         )
       }
     }
@@ -603,6 +675,7 @@ routerAdd(
             envelope: envelopeData,
             document: docData,
             signer: signerData,
+            signatario_representante: repSignerData,
             ativacao_erro: ativacaoErro,
           }),
         )
@@ -620,16 +693,16 @@ routerAdd(
       }
       return e.json(ativacaoStatus >= 400 && ativacaoStatus < 500 ? ativacaoStatus : 502, {
         error:
-          'A Clicksign NÃO ativou o envelope — o cliente não recebeu o pedido de assinatura. Motivo: ' +
+          'A Clicksign NÃO ativou o envelope — os signatários não receberam o pedido de assinatura. Motivo: ' +
           ativacaoErro,
         envelope_id: envelopeId,
         status: 'draft',
       })
     }
 
-    // 7.1 Enviar notificação para o signatário (POST /api/v3/envelopes/:envelope_id/notifications)
-    // O envelope já está ativo (running): se a notificação falhar, avisamos no retorno,
-    // mas o envio não é desfeito.
+    // 7.1 Enviar notificação para os signatários (POST .../notifications)
+    // O envelope já está ativo (running): a Clicksign notifica os e-mails cadastrados
+    // (cliente E representante). Se falhar, avisamos no retorno, sem desfazer o envio.
     let notifOk = false
     let notifErro = ''
     try {
@@ -652,20 +725,23 @@ routerAdd(
       if (notifRes && notifRes.statusCode >= 200 && notifRes.statusCode < 300) {
         notifOk = true
       } else if (notifRes) {
-        notifErro = formatClicksignError(notifRes, 'Falha ao notificar o signatário na Clicksign.')
+        notifErro = formatClicksignError(
+          notifRes,
+          'Falha ao notificar os signatários na Clicksign.',
+        )
       }
     } catch (notifErr) {
       console.error('[clicksign_create_envelope] Exceção Passo 7.1 notificações:', notifErr.message)
-      notifErro = 'Erro de conexão ao notificar o signatário: ' + notifErr.message
+      notifErro = 'Erro de conexão ao notificar os signatários: ' + notifErr.message
     }
     if (!notifOk && !notifErro) {
-      notifErro = 'Não foi possível confirmar a notificação do signatário na Clicksign.'
+      notifErro = 'Não foi possível confirmar a notificação dos signatários na Clicksign.'
     }
     if (notifErro) {
       console.warn('[clicksign_create_envelope] Envelope ativo, mas notificação falhou:', notifErro)
     }
 
-    // 8. PASSO 6: Buscar link de assinatura do signatário
+    // 8. PASSO 6: Buscar link de assinatura do signatário CLIENTE (o link usado no CRM)
     let linkAssinatura = ''
     try {
       const getSignerRes = $http.send({
@@ -707,7 +783,7 @@ routerAdd(
     envelopeRec.set('clicksign_signer_id', clicksignSignerId)
     envelopeRec.set('clicksign_requirement_id', clicksignReqId)
     if (notifErro) {
-      envelopeRec.set('mensagem_erro', 'Notificação ao signatário falhou: ' + notifErro)
+      envelopeRec.set('mensagem_erro', 'Notificação aos signatários falhou: ' + notifErro)
     }
     envelopeRec.set('status', 'running')
     envelopeRec.set('nome_envelope', envelopeNome)
@@ -725,6 +801,9 @@ routerAdd(
         envelope: envelopeData,
         document: docData,
         signer: signerData,
+        signatario_representante: repSignerData,
+        signatario_representante_nome: repNome,
+        signatario_representante_email: repEmail,
       }),
     )
 
@@ -783,10 +862,14 @@ routerAdd(
       let desc =
         'Envelope de assinatura digital criado na Clicksign para ' +
         tipoNome +
-        ' (Signatário: ' +
+        ' (Signatários: ' +
         signerNome +
         ' <' +
         signerEmail +
+        '> e ' +
+        repNome +
+        ' <' +
+        repEmail +
         '>).'
       if (localizacaoCliente) {
         desc += ' 📍 Localização de instalação: ' + localizacaoCliente
@@ -801,9 +884,9 @@ routerAdd(
     } catch (_) {}
 
     // Envelope ATIVO: sucesso. Se a notificação por e-mail falhou, avisar no retorno
-    // (o envelope já está running — o cliente também pode ser notificado manualmente).
+    // (o envelope já está running — os signatários também podem ser notificados manualmente).
     let msgSucesso =
-      'Envelope ativado com sucesso na Clicksign! O signatário receberá o e-mail para assinar.'
+      'Envelope ativado com sucesso na Clicksign! Cliente e representante da empresa receberão o e-mail para assinar.'
     if (notifErro) {
       msgSucesso =
         'Envelope ativado na Clicksign, mas a notificação por e-mail FALHOU: ' +
@@ -815,6 +898,7 @@ routerAdd(
       envelope_id: envelopeId,
       document_id: clicksignDocId,
       signer_id: clicksignSignerId,
+      signer_representante_id: clicksignRepSignerId,
       status: 'running',
       link_assinatura: linkAssinatura,
       record_id: envelopeRec.id,

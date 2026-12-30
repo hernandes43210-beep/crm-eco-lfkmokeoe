@@ -59,10 +59,13 @@ export interface CreateEnvelopeResponse {
   envelope_id: string
   document_id: string
   signer_id: string
+  signer_representante_id?: string
   status: string
   link_assinatura: string
   localizacao_cliente?: string
   record_id: string
+  notificado?: boolean
+  aviso_notificacao?: string
   message: string
 }
 
