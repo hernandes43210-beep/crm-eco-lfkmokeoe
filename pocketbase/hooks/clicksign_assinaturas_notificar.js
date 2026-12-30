@@ -1,9 +1,9 @@
-// Notificação de assinaturas Clicksign no sino do CRM (v0.0.256)
+// Notificação de assinaturas Clicksign no sino do CRM (v0.0.256/v0.0.257)
 // Compara as signaturas já notificadas (campo JSON 'signaturas_notificadas' do
-// envelope) com as requisitos 'signed' retornados pela API v3. Para cada
+// envelope) com os requisitos 'signed' retornados pela API v3. Para cada
 // signatário novo: grava um registro na coleção 'notificacoes' para o DONO do
 // lead. Quando TODAS as partes assinam, cria o aviso final "Contrato assinado
-// por todas as partes — concluído".
+// por todas as partes — concluído" uma única vez.
 // Sem spread (...), sem $app.db() — compatível com JSVM (goja).
 
 // Notifica o dono do lead de UMA assinatura nova. Nunca lança.
@@ -21,13 +21,11 @@ function notificarAssinaturaUnica(envelopeRec, leadRec, nomeSignatario, agoraIso
     var titulo = nomeSignatario + ' assinou o ' + docNome
     var msg =
       nomeSignatario +
-      ' (' +
-      (envelopeRec.getString('signatario_email') || 'signatário') +
-      ') assinou digitalmente o ' +
+      ' assinou digitalmente o ' +
       docNome +
       ' do lead ' +
       (leadRec.getString('nome') || '—') +
-      '.'
+      '. Abrindo a ficha para acompanhar o contrato.'
 
     var notifRec = new Record(notifCol)
     notifRec.set('usuario', proprietarioId)
@@ -125,7 +123,8 @@ function lerNotificadas(envelopeRec) {
 }
 
 // Ponto de entrada: chamado APÓS salvar o envelope com os requisitos atualizados.
-// `requisitos` = array de { nome, email, status } vindos da API Clicksign v3.
+// `requisitos` = array de { nome, email, status } vindos da API Clicksign v3
+// (GET /api/v3/envelopes/:id/signers, status 'sign' = já assinou / 'sign' pendente).
 function notificarAssinaturasClicksign(envelopeRec, requisitos, statusNovo) {
   try {
     if (!envelopeRec || !requisitos || requisitos.length === 0) return
@@ -157,7 +156,8 @@ function notificarAssinaturasClicksign(envelopeRec, requisitos, statusNovo) {
       var statusReq = (req.status || '').toLowerCase()
       totalRequisitos++
 
-      var assinado = statusReq === 'signed' || statusReq === 'sign' || statusReq === 'done'
+      // Na Clicksign v3, status 'sign' do signatário = já assinou.
+      var assinado = statusReq === 'sign' || statusReq === 'signed' || statusReq === 'done'
       if (!assinado) {
         todosAssinados = false
         continue
@@ -175,11 +175,11 @@ function notificarAssinaturasClicksign(envelopeRec, requisitos, statusNovo) {
       notificarAssinaturaUnica(envelopeRec, leadRec, novos[n].nome, novos[n].quando)
     }
 
-    // Todas as partes assinaram → aviso final
+    // Todas as partes assinaram → aviso final (uma única vez)
     if (todosAssinados && totalRequisitos > 0) {
       var jaConcluido = false
       for (var c = 0; c < notificadas.length; c++) {
-        if (notificadas[c] && notificadas[c].concluido) jaConcluido = true
+        if (notificadas[c] && notificadas[c].key === '__concluido__') jaConcluido = true
       }
       if (!jaConcluido) {
         var nomes = []
@@ -195,13 +195,20 @@ function notificarAssinaturasClicksign(envelopeRec, requisitos, statusNovo) {
     if (novos.length > 0 || notificadasIds['__concluido__']) {
       var listaParaSalvar = []
       var jaVistos = {}
-      var fontes = notificadas.concat(novos)
+      var fontes = notificadas
       for (var s = 0; s < fontes.length; s++) {
         var item = fontes[s]
         var kk = (item && item.key) || ''
         if (kk && !jaVistos[kk]) {
           jaVistos[kk] = true
           listaParaSalvar.push({ key: kk, nome: item.nome || kk, quando: item.quando || '' })
+        }
+      }
+      for (var t = 0; t < novos.length; t++) {
+        var nn = novos[t]
+        if (!jaVistos[nn.key]) {
+          jaVistos[nn.key] = true
+          listaParaSalvar.push({ key: nn.key, nome: nn.nome, quando: nn.quando })
         }
       }
       if (notificadasIds['__concluido__']) {

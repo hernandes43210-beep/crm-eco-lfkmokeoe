@@ -25,6 +25,7 @@ export type NotificacaoTipo =
   | 'homologacao_art'
   | 'comprovante_pagamento'
   | 'proposta_concluida'
+  | 'assinatura'
 
 export type DocumentoLeadCategoria =
   | 'documentos_pessoais'

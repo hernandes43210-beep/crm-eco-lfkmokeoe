@@ -181,6 +181,42 @@ routerAdd(
         $app.save(envelopeRec)
       } catch (_) {}
 
+      // Notificar o dono do lead no sino do CRM quando uma parte assinar (v0.0.257).
+      // Busca TODOS os signatários do envelope na API v3 e compara com o JSON
+      // 'signaturas_notificadas' do envelope (idempotente — sem duplicar aviso).
+      try {
+        const signersRes = $http.send({
+          url: baseUrl + '/api/v3/envelopes/' + envId + '/signers',
+          method: 'GET',
+          headers: headers,
+          timeout: 20,
+        })
+        if (signersRes.statusCode >= 200 && signersRes.statusCode < 300) {
+          const signersData = (signersRes.json && signersRes.json.data) || []
+          const requisitos = []
+          for (let si = 0; si < signersData.length; si++) {
+            const sItem = signersData[si]
+            if (!sItem || sItem.type !== 'signers') continue
+            const sAttrs = sItem.attributes || {}
+            requisitos.push({
+              nome: sAttrs.name || 'Signatário',
+              email: sAttrs.email || '',
+              // Assinado = tem signed_at preenchido (v3 grava o instante da assinatura)
+              status: sAttrs.signed_at ? 'signed' : 'aguardando',
+            })
+          }
+          if (requisitos.length > 0) {
+            notificarAssinaturasClicksign(envelopeRec, requisitos, novoStatus)
+          }
+        } else {
+          console.error(
+            '[clicksign_check_status] Falha ao listar signatários: HTTP ' + signersRes.statusCode,
+          )
+        }
+      } catch (notifErr) {
+        console.error('[clicksign_check_status] Erro na notificação de assinaturas:', notifErr)
+      }
+
       // Atualizar timeline do lead se mudou para assinado
       if (leadId && statusAnterior !== 'signed' && novoStatus === 'signed') {
         try {

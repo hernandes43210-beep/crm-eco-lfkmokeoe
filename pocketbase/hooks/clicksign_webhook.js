@@ -49,6 +49,66 @@ routerAdd('POST', '/backend/v1/integrations/clicksign/webhook', (e) => {
       }
       $app.save(rec)
 
+      // Notificar o dono do lead no sino do CRM quando uma parte assinar (v0.0.257).
+      // O evento chega sem detalhes dos signatários — consulta a Clicksign e compara
+      // com o JSON 'signaturas_notificadas' do envelope (idempotente — sem duplicar).
+      try {
+        const baseUrlWh = 'https://app.clicksign.com'
+        let tokenWh = ''
+        try {
+          const csList = $app.findRecordsByFilter('clicksign_settings', '', '-created', 1, 0)
+          if (csList && csList.length > 0) {
+            tokenWh = (csList[0].getString('api_token') || '').trim()
+          }
+        } catch (_) {}
+        if (!tokenWh) {
+          try {
+            tokenWh = ($os.getenv('CLICKSIGN_API_TOKEN') || '').trim()
+          } catch (_) {}
+        }
+        if (tokenWh) {
+          const whHeaders = {
+            Authorization: tokenWh,
+            'Content-Type': 'application/vnd.api+json',
+            Accept: 'application/vnd.api+json',
+          }
+          const whSignersRes = $http.send({
+            url: baseUrlWh + '/api/v3/envelopes/' + envelopeId + '/signers',
+            method: 'GET',
+            headers: whHeaders,
+            timeout: 20,
+          })
+          if (whSignersRes.statusCode >= 200 && whSignersRes.statusCode < 300) {
+            const whSignersData = (whSignersRes.json && whSignersRes.json.data) || []
+            const requisitosWh = []
+            for (let wi = 0; wi < whSignersData.length; wi++) {
+              const wItem = whSignersData[wi]
+              if (!wItem || wItem.type !== 'signers') continue
+              const wAttrs = wItem.attributes || {}
+              requisitosWh.push({
+                nome: wAttrs.name || 'Signatário',
+                email: wAttrs.email || '',
+                // Assinado = tem signed_at preenchido (v3 grava o instante da assinatura)
+                status: wAttrs.signed_at ? 'signed' : 'aguardando',
+              })
+            }
+            if (requisitosWh.length > 0) {
+              notificarAssinaturasClicksign(rec, requisitosWh, novoStatus)
+            }
+          } else {
+            console.error(
+              '[clicksign_webhook] Falha ao listar signatários: HTTP ' + whSignersRes.statusCode,
+            )
+          }
+        } else {
+          console.error(
+            '[clicksign_webhook] Token da Clicksign não configurado — sem aviso no sino',
+          )
+        }
+      } catch (notifErrWh) {
+        console.error('[clicksign_webhook] Erro na notificação de assinaturas:', notifErrWh)
+      }
+
       // Atualizar Lead se assinado
       const leadId = rec.getString('lead')
       if (leadId && statusAnterior !== 'signed' && novoStatus === 'signed') {

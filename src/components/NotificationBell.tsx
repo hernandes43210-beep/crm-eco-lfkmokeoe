@@ -12,6 +12,7 @@ import {
   Loader2,
   Trash2,
   CheckCircle2,
+  CalendarCheck,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import useRealtime from '@/hooks/use-realtime'
@@ -208,6 +209,7 @@ export function NotificationBell({ side = 'right', align = 'end' }: Notification
             notificacoes.map((item) => {
               const isLeadCidade = item.tipo === 'lead_cidade'
               const isPropostaConcluida = item.tipo === 'proposta_concluida'
+              const isAssinatura = item.tipo === 'assinatura'
               return (
                 <div
                   key={item.id}
@@ -215,7 +217,7 @@ export function NotificationBell({ side = 'right', align = 'end' }: Notification
                   className={`p-3.5 transition-colors cursor-pointer group flex items-start gap-3 relative ${
                     item.lida
                       ? 'bg-white hover:bg-slate-50/80 text-slate-700'
-                      : isPropostaConcluida
+                      : isPropostaConcluida || isAssinatura
                         ? 'bg-amber-50/50 hover:bg-amber-50/80 text-slate-900 border-l-3 border-amber-500'
                         : 'bg-emerald-50/40 hover:bg-emerald-50/70 text-slate-900 border-l-3 border-[#0B7A5B]'
                   }`}
@@ -223,7 +225,7 @@ export function NotificationBell({ side = 'right', align = 'end' }: Notification
                   {/* Ícone Indicador */}
                   <div
                     className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-                      isPropostaConcluida
+                      isPropostaConcluida || isAssinatura
                         ? item.lida
                           ? 'bg-slate-100 text-slate-500'
                           : 'bg-amber-100 text-amber-700 border border-amber-300'
@@ -238,6 +240,8 @@ export function NotificationBell({ side = 'right', align = 'end' }: Notification
                   >
                     {isPropostaConcluida ? (
                       <CheckCircle2 className="w-4 h-4" />
+                    ) : isAssinatura ? (
+                      <CalendarCheck className="w-4 h-4" />
                     ) : isLeadCidade ? (
                       <MapPin className="w-4 h-4" />
                     ) : (
